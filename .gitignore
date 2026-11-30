@@ -1,1 +1,2 @@
 *.cov
+/testvectors/generator/generator

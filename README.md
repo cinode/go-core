@@ -28,11 +28,14 @@ storage.
 
 `testvectors/data` contains JSON vectors (valid and invalid datasets with
 the expected results) that can be consumed by implementations in any
-language.
+language. They are produced by an independent implementation in the nested
+module `testvectors/generator`, which is the only place allowed to use an
+external dependency (`golang.org/x/crypto`).
 
 ## Development
 
 ```sh
 go test ./...                                             # the core
 go list -m all                                            # must print only github.com/cinode/go-core
+(cd testvectors/generator && go test ./... && go run .)   # regenerate / check test vectors
 ```

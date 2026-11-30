@@ -1,0 +1,29 @@
+# The generator is a development tool living in a separate module, it is not
+# a part of go-core: it may write files, use x/crypto and panic. The
+# go-core dependency policy (depguard/forbidigo) does not apply here.
+version: "2"
+linters:
+  default: standard
+  enable:
+    - gosec
+    - misspell
+    - unconvert
+  settings:
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+  exclusions:
+    presets:
+      - common-false-positives
+      - std-error-handling
+    rules:
+      # Test data generator: lengths are tiny constants, generated files are
+      # regular source files checked into the repository
+      - linters:
+          - gosec
+        text: 'G(115|122|301|306):'
+formatters:
+  enable:
+    - gofmt
+    - goimports
