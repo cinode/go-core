@@ -3,9 +3,11 @@ linters:
   default: none
   enable:
     - bodyclose
+    - depguard
     - dogsled
     - dupl
     - errcheck
+    - forbidigo
     - goconst
     - gocritic
     - gocyclo
@@ -24,6 +26,66 @@ linters:
     - unused
     - whitespace
   settings:
+    depguard:
+      rules:
+        # go-core must only depend on the go standard library, any
+        # third-party dependency is a supply-chain risk for the core.
+        # The allow-list is explicit even for the standard library.
+        #
+        # No OS access even in tests (os, path/filepath are not allowed).
+        #
+        # Note: a stricter list for non-test files is enforced by
+        # depcheck_test.go (depguard file exclusions like '!$test'
+        # silently disable the whole rule in this golangci-lint version).
+        all:
+          list-mode: strict
+          files:
+            - $all
+          allow:
+            - github.com/cinode/go-core/
+            - bytes$
+            - cmp$
+            - context$
+            - crypto/ed25519$
+            - crypto/rand$
+            - crypto/sha256$
+            - crypto/subtle$
+            - embed$
+            - encoding/binary$
+            - encoding/hex$
+            - encoding/json$
+            - errors$
+            - fmt$
+            - go/parser$
+            - go/token$
+            - hash$
+            - io$
+            - io/fs$
+            - math/big$
+            - math/rand$
+            - reflect$
+            - regexp$
+            - sort$
+            - strconv$
+            - strings$
+            - sync$
+            - testing$
+            - testing/iotest$
+    forbidigo:
+      analyze-types: true
+      forbid:
+        # The core is a library: it never writes to stdout/stderr
+        - pattern: ^(fmt\.(Print|Printf|Println)|print|println)$
+          msg: go-core must not print, return errors or use t.Log in tests
+        # Errors must be returned. A panic is only acceptable for a broken
+        # internal invariant and must be reviewed: mark it with
+        # //nolint:forbidigo and a justification
+        - pattern: ^panic$
+          msg: return an error instead, reviewed invariant panics need //nolint:forbidigo
+        # Validation must be deterministic, independent from the wall clock
+        - pattern: ^time\.(Now|Since|Until)$
+          pkg: ^time$
+          msg: go-core must be deterministic, pass time explicitly if ever needed
     dupl:
       threshold: 100
     goconst:
@@ -87,6 +149,11 @@ linters:
           - revive
         path: _test\.go
         text: unused-parameter
+      # Tests may panic and use the wall clock, printing stays forbidden
+      - linters:
+          - forbidigo
+        path: _test\.go
+        text: 'use of `(panic|time\.(Now|Since|Until))`'
       - linters:
           - govet
         text: 'shadow: declaration of "(err|ctx)" shadows declaration at'

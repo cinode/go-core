@@ -246,7 +246,7 @@ func (d *PublicReader) GetEncryptedLinkReader() io.Reader {
 	// Sanity check - the reader can only be taken once
 	defer func() { d.r = nil }()
 	if d.r == nil {
-		panic("Reader can only be fetched once")
+		panic("Reader can only be fetched once") //nolint:forbidigo // API misuse by the caller (programming error)
 	}
 	return d.r
 }
