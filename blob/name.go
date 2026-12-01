@@ -24,6 +24,13 @@ import (
 	"github.com/cinode/go-core/base58"
 )
 
+const (
+	maxNameBytes = 0x7F
+	// Base58 encoding of maxNameBytes (127) bytes of 0xFF is 174 characters
+	// (ceil(127 * log58(256)) = 174). Any longer string decodes to > 127 bytes.
+	maxNameEncodedLen = 174
+)
+
 var (
 	ErrInvalidBlobName = errors.New("invalid blob name")
 )
@@ -60,6 +67,9 @@ func NameFromHashAndType(hash []byte, t Type) (*Name, error) {
 
 // NameFromString decodes base58-encoded string into blob name
 func NameFromString(s string) (*Name, error) {
+	if len(s) == 0 || len(s) > maxNameEncodedLen {
+		return nil, ErrInvalidBlobName
+	}
 	decoded, err := base58.Decode(s)
 	if err != nil {
 		return nil, ErrInvalidBlobName
@@ -68,7 +78,7 @@ func NameFromString(s string) (*Name, error) {
 }
 
 func NameFromBytes(n []byte) (*Name, error) {
-	if len(n) == 0 || len(n) > 0x7F {
+	if len(n) == 0 || len(n) > maxNameBytes {
 		return nil, ErrInvalidBlobName
 	}
 	return &Name{bn: bytes.Clone(n)}, nil

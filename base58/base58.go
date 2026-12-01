@@ -76,7 +76,8 @@ func Decode(s string) ([]byte, error) {
 	leadingZeros := 0
 	leadingZerosDone := false
 	bnText := make([]byte, 0, len(s))
-	for _, b := range s {
+	for i := range len(s) {
+		b := s[i]
 		switch {
 		case !leadingZerosDone && b == '1':
 			leadingZeros++
@@ -84,7 +85,7 @@ func Decode(s string) ([]byte, error) {
 			leadingZerosDone = true
 			bnText = append(bnText, btc2bn[b])
 		default:
-			return nil, fmt.Errorf("%w: '%v'", ErrInvalidBase58Character, b)
+			return nil, fmt.Errorf("%w: 0x%02x", ErrInvalidBase58Character, b)
 		}
 	}
 

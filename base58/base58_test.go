@@ -100,13 +100,50 @@ func TestErrorOnInvalidDecode(t *testing.T) {
 		"3SEo3LWLoPntC@",
 		"@3SEo3LWLoPntC",
 		"3SEo3@LWLoPntC",
+		"ł",
+		"3SEo3łLWLoPntC",
+		"🚀",
+		"\x00",
+		"\x80",
+		"\xff",
+		"3SEo3\xc3\x28LWLoPntC",
 	} {
-		t.Run(test, func(t *testing.T) {
+		t.Run(fmt.Sprintf("%q", test), func(t *testing.T) {
 			decoded, err := base58.Decode(test)
 			require.Nil(t, decoded)
 			require.ErrorIs(t, err, base58.ErrInvalidBase58Character)
 		})
 	}
+}
+
+func FuzzDecode(f *testing.F) {
+	for _, seed := range []string{
+		"",
+		"1",
+		"111",
+		"2NEpo7TZRRrLZSi2U",
+		"@",
+		"ł",
+		"🚀",
+		"\x80\xff",
+		"3SEo3\xc3\x28LWLoPntC",
+	} {
+		f.Add(seed)
+	}
+
+	f.Fuzz(func(t *testing.T, s string) {
+		if len(s) > 256 {
+			t.SkipNow()
+		}
+
+		decoded, err := base58.Decode(s)
+		if err != nil {
+			require.Nil(t, decoded)
+			require.ErrorIs(t, err, base58.ErrInvalidBase58Character)
+			return
+		}
+		require.Equal(t, s, base58.Encode(decoded))
+	})
 }
 
 func FuzzEncodeDecode(f *testing.F) {
