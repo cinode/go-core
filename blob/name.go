@@ -67,7 +67,7 @@ func NameFromHashAndType(hash []byte, t Type) (*Name, error) {
 
 // NameFromString decodes base58-encoded string into blob name
 func NameFromString(s string) (*Name, error) {
-	if len(s) == 0 || len(s) > maxNameEncodedLen {
+	if s == "" || len(s) > maxNameEncodedLen {
 		return nil, ErrInvalidBlobName
 	}
 	decoded, err := base58.Decode(s)
