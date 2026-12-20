@@ -34,6 +34,7 @@ import (
 
 	"github.com/cinode/go-core/blob"
 	"github.com/cinode/go-core/blobtypes"
+	"github.com/cinode/go-core/internal/cutl"
 )
 
 // HashSize is the size of the hash part of a static blob name
@@ -53,12 +54,8 @@ func NameFromHash(h []byte) (*blob.Name, error) {
 // NameFromData computes the name of a static blob with given content
 func NameFromData(data []byte) *blob.Name {
 	h := sha256.Sum256(data)
-	n, err := blob.NameFromHashAndType(h[:], blobtypes.Static)
-	if err != nil {
-		// Can not happen - hash size is always valid
-		panic(err) //nolint:forbidigo // unreachable: sha256 hash size is always valid
-	}
-	return n
+	// Can not fail - sha256 hash size is always valid
+	return cutl.Must(blob.NameFromHashAndType(h[:], blobtypes.Static))
 }
 
 // NameFromReader computes the name of a static blob with content read from r
