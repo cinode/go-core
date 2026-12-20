@@ -83,6 +83,13 @@ func NotNil(t TestingT, object any, msgAndArgs ...any) {
 	}
 }
 
+func Error(t TestingT, err error, msgAndArgs ...any) {
+	t.Helper()
+	if !assert.Error(t, err, msgAndArgs...) {
+		t.FailNow()
+	}
+}
+
 func NoError(t TestingT, err error, msgAndArgs ...any) {
 	t.Helper()
 	if !assert.NoError(t, err, msgAndArgs...) {

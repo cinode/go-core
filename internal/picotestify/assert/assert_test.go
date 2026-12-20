@@ -81,6 +81,11 @@ func TestAssert(t *testing.T) {
 			fail: func(t assert.TestingT) { assert.NotNil(t, nil) },
 		},
 		{
+			name: "Error",
+			pass: func(t assert.TestingT) { assert.Error(t, errors.New("error")) },
+			fail: func(t assert.TestingT) { assert.Error(t, nil) },
+		},
+		{
 			name: "NoError",
 			pass: func(t assert.TestingT) { assert.NoError(t, nil) },
 			fail: func(t assert.TestingT) { assert.NoError(t, errors.New("error")) },
