@@ -57,7 +57,6 @@ var allowedProduction = map[string]bool{
 	"fmt":             true,
 	"hash":            true,
 	"io":              true,
-	"io/fs":           true,
 	"math/big":        true,
 	"strings":         true,
 	"sync":            true,

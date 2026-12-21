@@ -204,7 +204,9 @@ func TestFromPublicData(t *testing.T) {
 
 	t.Run("fail when reading link data", func(t *testing.T) {
 		l := newTestLink(t)
-		data := l.dataset(t, 0, nil)
+		// Non-empty link data, otherwise no read error could be injected
+		// while reading the encrypted link data
+		data := l.dataset(t, 0, []byte("Hello world, this is encrypted link data"))
 
 		injectedErr := errors.New("test")
 

@@ -216,13 +216,13 @@ func NewSigned(
 		return nil, fmt.Errorf("%w: iv", ErrInvalidDynamicLinkDataBlockSize)
 	}
 
-	pub, err := NewPublic(privKey.Public().(ed25519.PublicKey), nonce)
-	if err != nil {
-		return nil, err
-	}
-
 	pr := PublicReader{
-		Public:         pub,
+		// A valid private key always produces a valid public key,
+		// Public() returns a fresh copy of the key bytes
+		Public: Public{
+			publicKey: privKey.Public().(ed25519.PublicKey),
+			nonce:     nonce,
+		},
 		contentVersion: contentVersion,
 		iv:             bytes.Clone(iv),
 	}
