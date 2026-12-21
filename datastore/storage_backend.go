@@ -25,9 +25,32 @@ import (
 
 // WriteCloseCanceller is a write stream of a storage backend.
 //
-// Data written becomes visible only after a successful Close call.
-// Cancel discards the data. Implementations must tolerate Cancel being called
-// after a failed Close call.
+// The stream is finished either with Close, which commits the written data,
+// or with Cancel, which discards it. The first of those calls is the deciding
+// one. The following rules apply to a single stream instance:
+//
+//  1. The caller must always finish the stream by calling either Close
+//     (commit) or Cancel (rollback).
+//  2. Close returning nil guarantees the complete data is committed:
+//     subsequent reads see it until the blob is written again or deleted.
+//     An error returned from Close finishes the stream, the caller must
+//     treat it as a failure. The outcome is however unknown: the data may
+//     not be committed or may be fully committed (e.g. a remote storage
+//     committed the data but the confirmation was lost). The result must
+//     never be inconsistent - either the previous content (or no blob) or
+//     the complete new content is visible, nothing in between.
+//  3. The implementation must work correctly if exactly one call to either
+//     Close or Cancel is made - it must not rely on any further call (e.g.
+//     Cancel after a failed Close) to release resources such as the upload
+//     lock or temporary data.
+//  4. Any call made after the deciding Close or Cancel (including Write)
+//     must not change the outcome decided by the first call, nor affect any
+//     other stream (e.g. a newer write of the same blob). Values returned
+//     from such calls are not specified and callers must not rely on them.
+//  5. Methods of a single stream are never called concurrently.
+//
+// The rules only concern a single stream, other methods of the storage
+// backend may be called concurrently with the stream methods.
 type WriteCloseCanceller interface {
 	io.WriteCloser
 	Cancel()
@@ -52,10 +75,16 @@ type StorageBackend interface {
 	// if blob does not exist
 	OpenReadStream(ctx context.Context, name *blob.Name) (io.ReadCloser, error)
 
-	// OpenWriteStream starts writing new blob data. At most one write stream
-	// may be opened for a given blob at a time, ErrUploadInProgress must be
-	// returned otherwise (the name is kept for compatibility, it means
-	// "another write in progress").
+	// OpenWriteStream starts writing new blob data.
+	//
+	// Multiple writes of the same blob may happen simultaneously. To keep the
+	// implementation simple, a backend may reject a write while another write
+	// of the same blob is in progress by returning ErrUploadInProgress (from
+	// OpenWriteStream or Close). That is a tolerated simplification, not the
+	// target behavior: at least one of simultaneous writes of a blob must
+	// succeed, and the blob content must always be the complete data of one
+	// of the committed writes. Future versions of the contract may require
+	// all simultaneous writes of valid blobs to succeed.
 	OpenWriteStream(ctx context.Context, name *blob.Name) (WriteCloseCanceller, error)
 
 	// Exists checks whether the blob exists (partially written blobs do not exist)
