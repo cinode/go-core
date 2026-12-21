@@ -79,48 +79,127 @@ func TestValidateWrongType(t *testing.T) {
 }
 
 func TestValidatingReader(t *testing.T) {
-	data := []byte("Hello world")
-	name := NameFromData(data)
+	const (
+		// Size of the large input, much bigger than a single read and not
+		// aligned to typical buffer sizes
+		largeInputSize = 8*1024 + 7
+		// Multipliers generating deterministic, non-repeating large input
+		largeInputMul = 31
+		largeInputDiv = 251
 
-	t.Run("valid", func(t *testing.T) {
-		got, err := io.ReadAll(NewValidatingReader(name, bytes.NewReader(data)))
-		require.NoError(t, err)
-		require.Equal(t, data, got)
-	})
+		// Inputs up to this size have every single bit flipped, for larger
+		// ones only selected bits are flipped
+		maxSizeForAllBitFlips = 600
 
-	t.Run("valid, byte by byte", func(t *testing.T) {
-		got, err := io.ReadAll(NewValidatingReader(name, iotest.OneByteReader(bytes.NewReader(data))))
-		require.NoError(t, err)
-		require.Equal(t, data, got)
-	})
+		// Byte appended to the data to change the content
+		extraByte = 0x00
 
-	t.Run("every single bit flip is detected", func(t *testing.T) {
-		for i := range len(data) * 8 {
-			corrupted := bytes.Clone(data)
-			corrupted[i/8] ^= 1 << (i % 8)
-			_, err := io.ReadAll(NewValidatingReader(name, bytes.NewReader(corrupted)))
-			require.ErrorIs(t, err, blobtypes.ErrValidationFailed)
+		// Size of the buffer used to read again after a failure
+		readAfterFailureBuffSize = 10
+
+		// String repeated for 600 bytes input
+		repeatStr = "Hello,"
+	)
+
+	large := make([]byte, largeInputSize)
+	for i := range large {
+		large[i] = byte(i*largeInputMul + i/largeInputDiv)
+	}
+
+	inputs := []struct {
+		name string
+		data []byte
+	}{
+		{"empty", []byte{}},
+		{"single zero byte", []byte{0x00}},
+		{"short", []byte("Hello world")},
+		{"600 bytes", bytes.Repeat([]byte(repeatStr), 1+maxSizeForAllBitFlips/len(repeatStr))[:maxSizeForAllBitFlips]},
+		{"multi-KB", large},
+	}
+
+	// Different chunking of the underlying reader, the result must not depend on it
+	readers := []struct {
+		wrap func(io.Reader) io.Reader
+		name string
+	}{
+		{func(r io.Reader) io.Reader { return r }, "plain"},
+		{iotest.OneByteReader, "one byte"},
+		{iotest.HalfReader, "half"},
+		{iotest.DataErrReader, "data with EOF"},
+	}
+
+	// Positions of bits to flip, for short inputs all of them are checked
+	bitsToFlip := func(data []byte) []int {
+		if len(data) <= maxSizeForAllBitFlips {
+			ret := make([]int, len(data)*8)
+			for i := range ret {
+				ret[i] = i
+			}
+			return ret
 		}
-	})
+		// First and last bits of the first and the last byte, and the middle one
+		last := len(data)*8 - 1
+		return []int{0, 1, 7, last / 2, last - 7, last}
+	}
 
-	t.Run("truncation is detected", func(t *testing.T) {
-		for i := range len(data) {
-			_, err := io.ReadAll(NewValidatingReader(name, bytes.NewReader(data[:i])))
-			require.ErrorIs(t, err, blobtypes.ErrValidationFailed)
-		}
-	})
+	for _, in := range inputs {
+		name := NameFromData(in.data)
+
+		t.Run(in.name, func(t *testing.T) {
+			for _, rd := range readers {
+				t.Run(rd.name, func(t *testing.T) {
+					t.Run("valid", func(t *testing.T) {
+						got, err := io.ReadAll(NewValidatingReader(name, rd.wrap(bytes.NewReader(in.data))))
+						require.NoError(t, err)
+						require.Equal(t, in.data, got)
+					})
+
+					t.Run("invalid hash, data is still delivered", func(t *testing.T) {
+						// Name of different content - the data itself is not
+						// corrupted but does not match the name
+						otherName := NameFromData(append(bytes.Clone(in.data), extraByte))
+						got, err := io.ReadAll(NewValidatingReader(otherName, rd.wrap(bytes.NewReader(in.data))))
+						require.ErrorIs(t, err, blobtypes.ErrValidationFailed)
+						require.Equal(t, in.data, got)
+					})
+				})
+			}
+
+			t.Run("every bit flip is detected", func(t *testing.T) {
+				for _, bit := range bitsToFlip(in.data) {
+					corrupted := bytes.Clone(in.data)
+					corrupted[bit/8] ^= 1 << (bit % 8)
+					got, err := io.ReadAll(NewValidatingReader(name, bytes.NewReader(corrupted)))
+					require.ErrorIs(t, err, blobtypes.ErrValidationFailed)
+					require.Equal(t, corrupted, got)
+				}
+			})
+
+			t.Run("every truncation is detected", func(t *testing.T) {
+				for i := range len(in.data) {
+					_, err := io.ReadAll(NewValidatingReader(name, bytes.NewReader(in.data[:i])))
+					require.ErrorIs(t, err, blobtypes.ErrValidationFailed)
+				}
+			})
+
+			t.Run("extension is detected", func(t *testing.T) {
+				_, err := io.ReadAll(NewValidatingReader(name, bytes.NewReader(append(bytes.Clone(in.data), extraByte))))
+				require.ErrorIs(t, err, blobtypes.ErrValidationFailed)
+			})
+		})
+	}
 
 	t.Run("reads after failure keep failing", func(t *testing.T) {
-		r := NewValidatingReader(name, bytes.NewReader(nil))
+		r := NewValidatingReader(NameFromData([]byte("Hello world")), bytes.NewReader(nil))
 		_, err := io.ReadAll(r)
 		require.ErrorIs(t, err, blobtypes.ErrValidationFailed)
-		_, err = r.Read(make([]byte, 10))
+		_, err = r.Read(make([]byte, readAfterFailureBuffSize))
 		require.ErrorIs(t, err, blobtypes.ErrValidationFailed)
 	})
 
 	t.Run("underlying error is propagated", func(t *testing.T) {
 		injected := errors.New("injected")
-		_, err := io.ReadAll(NewValidatingReader(name, iotest.ErrReader(injected)))
+		_, err := io.ReadAll(NewValidatingReader(NameFromData([]byte("Hello world")), iotest.ErrReader(injected)))
 		require.ErrorIs(t, err, injected)
 	})
 }
