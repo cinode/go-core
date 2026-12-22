@@ -49,15 +49,13 @@ jobs:
             go tool cover -func=coverage.out | grep -v '100.0%$'
             exit 1
           fi
-      # Coveralls and Codecov are GitHub services, Forgejo CI skips the upload.
-      - uses: shogo82148/actions-goveralls@v1
+      # Coveralls and Codecov are GitHub services. The upload is a local
+      # action so alternative CI systems using Actions can skip it without
+      # fetching those actions.
+      - uses: ./.github/actions/upload-coverage
         if: github.server_url == 'https://github.com'
         with:
-          path-to-profile: coverage.out
-      - uses: codecov/codecov-action@v5
-        if: github.server_url == 'https://github.com'
-        with:
-          files: coverage.out
+          profile: coverage.out
 
   no-dependencies:
     name: go-core has no dependencies
