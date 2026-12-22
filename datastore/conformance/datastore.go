@@ -24,6 +24,7 @@ package conformance
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -35,7 +36,7 @@ import (
 	"github.com/cinode/go-core/blobtypes"
 	"github.com/cinode/go-core/blobtypes/dynamiclink"
 	"github.com/cinode/go-core/datastore"
-	"github.com/cinode/go-core/internal/picotestify/assert"
+	"github.com/cinode/go-core/internal/cutl"
 	"github.com/cinode/go-core/internal/picotestify/require"
 	"github.com/cinode/go-core/testvectors"
 )
@@ -51,11 +52,7 @@ var (
 )
 
 func mustName(h []byte, t blob.Type) *blob.Name {
-	n, err := blob.NameFromHashAndType(h, t)
-	if err != nil {
-		panic(err) //nolint:forbidigo // test helper, hash size is always valid
-	}
-	return n
+	return cutl.Must(blob.NameFromHashAndType(h, t))
 }
 
 // DatastoreFactory creates a new, empty datastore for a single test
@@ -92,6 +89,11 @@ func RunDatastoreTests(t *testing.T, newDS DatastoreFactory) {
 			tc.fn(t, newDS(t))
 		})
 	}
+	for _, tc := range concurrencyTests {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.fn(t, newDS)
+		})
+	}
 }
 
 func update(t *testing.T, ds datastore.DS, b testvectors.DatastoreBlob) {
@@ -100,15 +102,19 @@ func update(t *testing.T, ds datastore.DS, b testvectors.DatastoreBlob) {
 	require.NoError(t, err)
 }
 
+// readBlob reads the whole content of a blob, safe to use from any goroutine
+func readBlob(ctx context.Context, ds datastore.DS, name *blob.Name) ([]byte, error) {
+	r, err := ds.Open(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	data, err := io.ReadAll(r)
+	return data, errors.Join(err, r.Close())
+}
+
 func readAll(t *testing.T, ds datastore.DS, name *blob.Name) []byte {
 	t.Helper()
-	r, err := ds.Open(t.Context(), name)
-	require.NoError(t, err)
-
-	data, err := io.ReadAll(r)
-	require.NoError(t, err)
-
-	err = r.Close()
+	data, err := readBlob(t.Context(), ds, name)
 	require.NoError(t, err)
 	return data
 }
@@ -175,27 +181,31 @@ func testSaveSuccessful(t *testing.T, ds datastore.DS) {
 	}
 }
 
-// helperReader returns data from given buffer, calling hooks on each read and on EOF
-type helperReader struct {
-	buf    io.Reader
-	onRead func() error
+// failingReader returns the first half of the data, then fails
+// with the error returned from onFail
+type failingReader struct {
+	onFail func() error
+	data   []byte
 }
 
-func (h *helperReader) Read(b []byte) (n int, err error) {
-	if err := h.onRead(); err != nil {
-		return 0, err
+func newFailingReader(data []byte, onFail func() error) *failingReader {
+	return &failingReader{data: data[:len(data)/2], onFail: onFail}
+}
+
+func (f *failingReader) Read(b []byte) (int, error) {
+	if len(f.data) == 0 {
+		return 0, f.onFail()
 	}
-	return h.buf.Read(b)
+	n := copy(b, f.data)
+	f.data = f.data[n:]
+	return n, nil
 }
 
 func testErrorWhileUpdating(t *testing.T, ds datastore.DS) {
 	for _, b := range testvectors.DatastoreBlobs {
 		t.Run(b.Name.String(), func(t *testing.T) {
 			errRet := errors.New("test error")
-			err := ds.Update(t.Context(), b.Name, &helperReader{
-				buf:    bytes.NewReader(b.Data),
-				onRead: func() error { return errRet },
-			})
+			err := ds.Update(t.Context(), b.Name, newFailingReader(b.Data, func() error { return errRet }))
 			require.ErrorIs(t, err, errRet)
 			require.False(t, exists(t, ds, b.Name))
 		})
@@ -209,14 +219,17 @@ func testErrorWhileOverwriting(t *testing.T, ds datastore.DS) {
 
 			errRet := errors.New("cancel")
 
-			err := ds.Update(t.Context(), b.Name, &helperReader{
-				buf: bytes.NewReader(b.Data),
-				onRead: func() error {
-					require.True(t, exists(t, ds, b.Name))
-					return errRet
-				},
-			})
+			// Old data must still be there while the update is in progress,
+			// the check result is verified once Update returns
+			var existsDuringUpdate bool
+			var existsErr error
+			err := ds.Update(t.Context(), b.Name, newFailingReader(b.Data, func() error {
+				existsDuringUpdate, existsErr = ds.Exists(t.Context(), b.Name)
+				return errRet
+			}))
 			require.ErrorIs(t, err, errRet)
+			require.NoError(t, existsErr)
+			require.True(t, existsDuringUpdate)
 			require.True(t, exists(t, ds, b.Name))
 			require.Equal(t, b.Data, readAll(t, ds, b.Name))
 		})
@@ -246,6 +259,10 @@ func testDeleteExisting(t *testing.T, ds datastore.DS) {
 	require.ErrorIs(t, err, datastore.ErrNotFound)
 	require.Nil(t, r)
 
+	data, err := readBlob(t.Context(), ds, b.Name)
+	require.ErrorIs(t, err, datastore.ErrNotFound)
+	require.Nil(t, data)
+
 	// Blob can be re-added after deletion
 	update(t, ds, b)
 	require.Equal(t, b.Data, readAll(t, ds, b.Name))
@@ -267,26 +284,31 @@ func testSimultaneousReads(t *testing.T, ds datastore.DS) {
 		update(t, ds, b)
 	}
 
+	type readResult struct {
+		err            error
+		expected, data []byte
+	}
+	results := make([][]readResult, threadCnt)
+
 	wg := sync.WaitGroup{}
 	for i := range threadCnt {
 		wg.Go(func() {
 			for n := range readCnt {
 				b := testvectors.DatastoreBlobs[(i+n)%len(testvectors.DatastoreBlobs)]
-
-				r, err := ds.Open(t.Context(), b.Name)
-				if !assert.NoError(t, err) {
-					return
-				}
-
-				data, err := io.ReadAll(r)
-				assert.NoError(t, err)
-				assert.Equal(t, b.Data, data)
-				assert.NoError(t, r.Close())
+				data, err := readBlob(t.Context(), ds, b.Name)
+				results[i] = append(results[i], readResult{err: err, expected: b.Data, data: data})
 			}
 		})
 	}
-
 	wg.Wait()
+
+	for _, threadResults := range results {
+		require.Len(t, threadResults, readCnt)
+		for _, r := range threadResults {
+			require.NoError(t, r.err)
+			require.Equal(t, r.expected, r.data)
+		}
+	}
 }
 
 func testSimultaneousUpdates(t *testing.T, ds datastore.DS) {
@@ -294,23 +316,25 @@ func testSimultaneousUpdates(t *testing.T, ds datastore.DS) {
 
 	b := testvectors.DatastoreBlobs[0]
 	wg := sync.WaitGroup{}
+	errs := make([]error, threadCnt)
 
-	for range threadCnt {
+	for i := range threadCnt {
 		wg.Go(func() {
-			err := ds.Update(t.Context(), b.Name, bytes.NewReader(b.Data))
-			if errors.Is(err, datastore.ErrUploadInProgress) {
-				// TODO: We should be able to handle this case
-				return
-			}
-			assert.NoError(t, err)
-
-			exists, err := ds.Exists(t.Context(), b.Name)
-			assert.NoError(t, err)
-			assert.True(t, exists)
+			errs[i] = ds.Update(t.Context(), b.Name, bytes.NewReader(b.Data))
 		})
 	}
 
 	wg.Wait()
+
+	// Simultaneous updates may be rejected, at least one must succeed
+	succeeded := 0
+	for _, err := range errs {
+		requireUploadInProgressOrNil(t, err)
+		if err == nil {
+			succeeded++
+		}
+	}
+	require.NotZero(t, succeeded)
 
 	require.True(t, exists(t, ds, b.Name))
 	require.Equal(t, b.Data, readAll(t, ds, b.Name))

@@ -1,14 +1,43 @@
 # The generator is a development tool living in a separate module, it is not
 # a part of go-core: it may write files, use x/crypto and panic. The
-# go-core dependency policy (depguard/forbidigo) does not apply here.
+# go-core dependency policy does not apply here, the generator has its own
+# (less strict) allow-list below.
 version: "2"
 linters:
   default: standard
   enable:
+    - depguard
     - gosec
     - misspell
     - unconvert
   settings:
+    depguard:
+      rules:
+        # The generator runs on developer machines and in CI, keep its
+        # dependencies to an explicit minimum, the standard library included.
+        all:
+          list-mode: strict
+          files:
+            - $all
+          allow:
+            - github.com/cinode/go-core/
+            - golang.org/x/crypto/chacha20$
+            - bytes$
+            - crypto/cipher$
+            - crypto/ed25519$
+            - crypto/sha256$
+            - embed$
+            - encoding/binary$
+            - encoding/json$
+            - flag$
+            - fmt$
+            - go/format$
+            - io/fs$
+            - os$
+            - path/filepath$
+            - strings$
+            - testing$
+            - text/template$
     govet:
       enable-all: true
       disable:
