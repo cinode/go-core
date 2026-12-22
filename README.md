@@ -1,5 +1,8 @@
 # go-core
 
+[![Coverage Status](https://coveralls.io/repos/github/cinode/go-core/badge.svg?branch=main)](https://coveralls.io/github/cinode/go-core?branch=main)
+[![codecov](https://codecov.io/gh/cinode/go-core/graph/badge.svg)](https://codecov.io/gh/cinode/go-core)
+
 Go implementation of the Cinode protocol core: the pure, deterministic,
 cryptographic structure of Cinode blobs, independent of any transport or
 storage.
