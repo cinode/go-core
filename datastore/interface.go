@@ -56,8 +56,12 @@ type DS interface {
 	// by the core.
 	Kind() string
 
-	// Address returns an opaque, human-readable identifier of the datastore
-	// instance. It is informational only and never interpreted by the core.
+	// Address returns a human-readable identifier of the datastore
+	// instance in the form <scheme>://<location>. The scheme follows RFC 3986
+	// (a letter followed by letters, digits, '+', '-' or '.') and tells what
+	// kind of datastore the address refers to, the format of the location
+	// (possibly empty) depends on the scheme. The core never interprets the
+	// address, tools may use it to open the same datastore again.
 	Address() string
 
 	// Open returns a read stream for given blob name or an error. In case blob
