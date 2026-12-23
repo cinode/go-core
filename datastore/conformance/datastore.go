@@ -273,7 +273,16 @@ func testKind(t *testing.T, ds datastore.DS) {
 }
 
 func testAddress(t *testing.T, ds datastore.DS) {
-	require.NotEmpty(t, ds.Address())
+	requireValidAddress(t, ds.Address())
+}
+
+// addressFormat is the format of addresses required by the interfaces:
+// <scheme>://<location>, scheme as defined in RFC 3986
+const addressFormat = `^[a-zA-Z][a-zA-Z0-9+.-]*://`
+
+func requireValidAddress(t *testing.T, address string) {
+	t.Helper()
+	require.Regexp(t, addressFormat, address)
 }
 
 func testSimultaneousReads(t *testing.T, ds datastore.DS) {
