@@ -41,13 +41,6 @@ linters:
         - style
     gocyclo:
       min-complexity: 15
-    gosec:
-      excludes:
-        # Taint-analysis rules: paths/URLs here come from validated blob names
-        # and user-provided configuration; redirects use sanitizeRedirectPath.
-        - G703
-        - G704
-        - G710
     govet:
       enable-all: true
     misspell:
@@ -87,7 +80,6 @@ linters:
       - linters:
           - dupl
           - errcheck
-          - goconst
           - gocyclo
           - gosec
         path: _test\.go
@@ -99,7 +91,6 @@ linters:
           - govet
         text: 'shadow: declaration of "(err|ctx)" shadows declaration at'
     paths:
-      - testvectors
       - scripts
       - third_party$
       - builtin$
@@ -111,7 +102,6 @@ formatters:
   exclusions:
     generated: lax
     paths:
-      - testvectors
       - scripts
       - third_party$
       - builtin$
