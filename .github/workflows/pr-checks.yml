@@ -1,0 +1,115 @@
+name: Pull Request checks
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.15
+      - name: golangci-lint (testvectors/generator module)
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.15
+          working-directory: testvectors/generator
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go test -race -count=1 ./...
+
+  no-dependencies:
+    name: go-core has no dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: No unexpected nested modules
+        # depcheck_test.go embeds the module with //go:embed, which silently
+        # skips directories with their own go.mod - so every nested module
+        # must be explicitly reviewed and listed here.
+        run: |
+          mods="$(find . -name go.mod -not -path './.git/*' | sort)"
+          echo "$mods"
+          expected="$(printf '%s\n' ./go.mod ./testvectors/generator/go.mod)"
+          if [ "$mods" != "$expected" ]; then
+            echo "Unexpected go.mod files, only ./go.mod and ./testvectors/generator/go.mod are allowed"
+            exit 1
+          fi
+      - name: go-core has no dependencies
+        run: |
+          deps="$(go list -m all)"
+          echo "$deps"
+          if [ "$deps" != "github.com/cinode/go-core" ]; then
+            echo "go-core must not depend on any other module"
+            exit 1
+          fi
+
+  mod-tidy:
+    name: go mod tidy is not needed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: |
+          go mod tidy
+          (cd testvectors/generator && go mod tidy)
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "go mod tidy needed"
+            git diff
+            exit 1
+          fi
+
+  testvectors:
+    name: Test vectors are up to date
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: testvectors/generator
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: testvectors/generator/go.mod
+      - run: go vet ./... && go test -count=1 ./...
+      - run: |
+          go run .
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "Test vectors are out of date, run 'go run .' in testvectors/generator"
+            git status --porcelain
+            exit 1
+          fi
+
+  real-testify:
+    name: Tests pass with the real testify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: ./scripts/test-with-real-testify.sh
