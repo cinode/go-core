@@ -21,6 +21,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
 	"testing"
 
@@ -230,16 +231,32 @@ func TestMemoryKindAndAddress(t *testing.T) {
 	require.Equal(t, MemoryAddress, ds.Address())
 }
 
-func TestMemoryCloseAfterCancel(t *testing.T) {
-	m := NewMemoryStorageBackend()
-	w, err := m.OpenWriteStream(t.Context(), emptyBlobNameStatic)
-	require.NoError(t, err)
-	w.Cancel()
+func TestMemoryFinishedStream(t *testing.T) {
+	for _, closeFirst := range []bool{true, false} {
+		t.Run(fmt.Sprintf("close first: %v", closeFirst), func(t *testing.T) {
+			m := NewMemoryStorageBackend()
+			w, err := m.OpenWriteStream(t.Context(), emptyBlobNameStatic)
+			require.NoError(t, err)
 
-	err = w.Close()
-	require.ErrorIs(t, err, io.ErrClosedPipe)
+			if closeFirst {
+				require.NoError(t, w.Close())
+			} else {
+				w.Cancel()
+			}
 
-	exists, err := m.Exists(t.Context(), emptyBlobNameStatic)
-	require.NoError(t, err)
-	require.False(t, exists)
+			// The reference implementation reports any use of a finished stream
+			n, err := w.Write([]byte("data"))
+			require.ErrorIs(t, err, errStreamFinished)
+			require.Equal(t, 0, n)
+
+			err = w.Close()
+			require.ErrorIs(t, err, errStreamFinished)
+
+			w.Cancel()
+
+			exists, err := m.Exists(t.Context(), emptyBlobNameStatic)
+			require.NoError(t, err)
+			require.Equal(t, closeFirst, exists)
+		})
+	}
 }
