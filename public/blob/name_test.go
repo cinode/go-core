@@ -25,7 +25,7 @@ import (
 
 	"github.com/cinode/go-core/internal/picotestify/assert"
 	"github.com/cinode/go-core/internal/picotestify/require"
-	"github.com/cinode/go-core/public/base58"
+	"github.com/cinode/go-core/shared/base58"
 )
 
 func TestBlobName(t *testing.T) {

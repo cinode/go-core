@@ -21,7 +21,7 @@ import (
 	"crypto/subtle"
 	"errors"
 
-	"github.com/cinode/go-core/public/base58"
+	"github.com/cinode/go-core/shared/base58"
 )
 
 const (

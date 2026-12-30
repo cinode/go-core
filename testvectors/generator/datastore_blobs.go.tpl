@@ -18,7 +18,7 @@ package testvectors
 
 import (
 	"github.com/cinode/go-core/internal/cutl"
-	"github.com/cinode/go-core/public/base58"
+	"github.com/cinode/go-core/shared/base58"
 	"github.com/cinode/go-core/public/blob"
 )
 

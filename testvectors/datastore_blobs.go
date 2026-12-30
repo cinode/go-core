@@ -18,8 +18,8 @@ package testvectors
 
 import (
 	"github.com/cinode/go-core/internal/cutl"
-	"github.com/cinode/go-core/public/base58"
 	"github.com/cinode/go-core/public/blob"
+	"github.com/cinode/go-core/shared/base58"
 )
 
 // DatastoreBlob is a valid blob dataset that can be stored in a datastore

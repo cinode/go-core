@@ -19,7 +19,7 @@ storage.
 | Package | Content |
 |---|---|
 | `public/blob` | Blob identities: `Name` (scrambled type byte + hash, base58 for humans), `Type` |
-| `public/base58` | Base58 encoding |
+| `shared/base58` | Base58 encoding (shared by all layers) |
 | `public/blobtypes` | Registry of blob types and shared validation errors |
 | `public/blobtypes/staticpublic` | Static blobs (public layer): name derived from the content hash, validation |
 | `public/blobtypes/dynamicpublic` | Dynamic blobs (public layer): dataset format, ed25519 signatures, validation, deterministic forward-progress ordering |

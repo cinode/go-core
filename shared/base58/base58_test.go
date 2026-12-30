@@ -27,7 +27,7 @@ import (
 	"testing"
 
 	"github.com/cinode/go-core/internal/picotestify/require"
-	"github.com/cinode/go-core/public/base58"
+	"github.com/cinode/go-core/shared/base58"
 )
 
 // Test cases from the Bitcoin Core project (MIT License),
