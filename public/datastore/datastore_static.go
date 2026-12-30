@@ -22,7 +22,7 @@ import (
 
 	"github.com/cinode/go-core/public/blob"
 	"github.com/cinode/go-core/public/blobtypes"
-	"github.com/cinode/go-core/public/blobtypes/static"
+	"github.com/cinode/go-core/public/blobtypes/staticpublic"
 )
 
 func (ds *DS) openStatic(ctx context.Context, name *blob.Name) (io.ReadCloser, error) {
@@ -35,7 +35,7 @@ func (ds *DS) openStatic(ctx context.Context, name *blob.Name) (io.ReadCloser, e
 		io.Reader
 		io.Closer
 	}{
-		Reader: static.NewValidatingReader(name, rc),
+		Reader: staticpublic.NewValidatingReader(name, rc),
 		Closer: rc,
 	}, nil
 }
@@ -48,13 +48,13 @@ func (ds *DS) updateStatic(ctx context.Context, name *blob.Name, updateStream io
 	tx := writeTx{w: ws}
 	defer tx.rollback()
 
-	hasher := static.NewHasher()
+	hasher := staticpublic.NewHasher()
 	_, err = io.Copy(ws, io.TeeReader(updateStream, hasher))
 	if err != nil {
 		return err
 	}
 
-	n, err := static.NameFromHash(hasher.Sum(nil))
+	n, err := staticpublic.NameFromHash(hasher.Sum(nil))
 	if err != nil || !n.Equal(name) {
 		return blobtypes.ErrValidationFailed
 	}

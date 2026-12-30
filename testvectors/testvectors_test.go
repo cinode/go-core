@@ -26,7 +26,7 @@ import (
 	"github.com/cinode/go-core/internal/picotestify/require"
 	"github.com/cinode/go-core/public/blobtypes"
 	"github.com/cinode/go-core/public/blobtypes/dynamicblobpublic"
-	"github.com/cinode/go-core/public/blobtypes/static"
+	"github.com/cinode/go-core/public/blobtypes/staticpublic"
 	"github.com/cinode/go-core/testvectors"
 )
 
@@ -69,7 +69,7 @@ func TestDatastoreBlobs(t *testing.T) {
 		t.Run(b.Name.String(), func(t *testing.T) {
 			switch b.Name.Type() {
 			case blobtypes.Static:
-				require.NoError(t, static.Validate(b.Name, b.Data))
+				require.NoError(t, staticpublic.Validate(b.Name, b.Data))
 				require.Equal(t, b.Data, b.Expected)
 			case blobtypes.DynamicBlob:
 				pr, err := dynamicblobpublic.FromPublicData(b.Name, bytes.NewReader(b.Data))

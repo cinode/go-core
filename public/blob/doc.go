@@ -15,8 +15,7 @@ limitations under the License.
 */
 
 // Package blob contains the most basic primitives of the cinode protocol:
-// blob names and blob types, and opaque containers for keys, IVs and
-// update authorization data.
+// blob names and blob types.
 //
 // A blob name is a short byte sequence (encoded as base58 for humans) that
 // identifies a blob and at the same time carries enough information to

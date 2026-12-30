@@ -18,10 +18,10 @@ storage.
 
 | Package | Content |
 |---|---|
-| `public/blob` | Blob identities: `Name` (scrambled type byte + hash, base58 for humans), `Type`, and opaque `Key`, `IV`, `AuthInfo` containers |
+| `public/blob` | Blob identities: `Name` (scrambled type byte + hash, base58 for humans), `Type` |
 | `public/base58` | Base58 encoding |
 | `public/blobtypes` | Registry of blob types and shared validation errors |
-| `public/blobtypes/static` | Static blobs: name derived from the content hash, validation |
+| `public/blobtypes/staticpublic` | Static blobs (public layer): name derived from the content hash, validation |
 | `public/blobtypes/dynamicblobpublic` | Dynamic blobs (public layer): dataset format, ed25519 signatures, validation, deterministic forward-progress ordering |
 | `public/datastore` | Concrete `DS` validating every blob on top of a `StorageBackend`, and an in-memory backend |
 | `public/datastore/conformance` | Conformance suites for `DS` and `StorageBackend` implementations |

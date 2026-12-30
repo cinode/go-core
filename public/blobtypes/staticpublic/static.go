@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Package static implements the public-layer logic of static blobs.
+// Package staticpublic implements the public-layer logic of static blobs.
 //
 // A static blob is immutable, its name is built from the sha256 hash
 // of the blob content (which in cinode is always the ciphertext, the
@@ -23,7 +23,7 @@ limitations under the License.
 //	name = scrambledTypeByte || sha256(content)
 //
 // Validation only requires recomputing the hash, no keys are needed.
-package static
+package staticpublic
 
 import (
 	"bytes"

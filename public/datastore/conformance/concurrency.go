@@ -32,7 +32,7 @@ import (
 
 	"github.com/cinode/go-core/internal/picotestify/require"
 	"github.com/cinode/go-core/public/blobtypes"
-	"github.com/cinode/go-core/public/blobtypes/static"
+	"github.com/cinode/go-core/public/blobtypes/staticpublic"
 	"github.com/cinode/go-core/public/datastore"
 	"github.com/cinode/go-core/testvectors"
 )
@@ -134,7 +134,7 @@ func testConcurrentUpdateInProgress(t *testing.T, newDS DatastoreFactory) {
 		t.Run(b.Name.String(), func(t *testing.T) {
 			ds := newDS(t)
 			otherData := []byte("other blob")
-			other := testvectors.DatastoreBlob{Name: static.NameFromData(otherData), Data: otherData}
+			other := testvectors.DatastoreBlob{Name: staticpublic.NameFromData(otherData), Data: otherData}
 
 			u := startPausedUpdate(t, ds, b)
 
