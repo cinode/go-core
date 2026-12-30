@@ -23,10 +23,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cinode/go-core/blobtypes"
-	"github.com/cinode/go-core/blobtypes/dynamiclink"
-	"github.com/cinode/go-core/blobtypes/static"
 	"github.com/cinode/go-core/internal/picotestify/require"
+	"github.com/cinode/go-core/public/blobtypes"
+	"github.com/cinode/go-core/public/blobtypes/dynamiclinkpublic"
+	"github.com/cinode/go-core/public/blobtypes/static"
 	"github.com/cinode/go-core/testvectors"
 )
 
@@ -72,7 +72,7 @@ func TestDatastoreBlobs(t *testing.T) {
 				require.NoError(t, static.Validate(b.Name, b.Data))
 				require.Equal(t, b.Data, b.Expected)
 			case blobtypes.DynamicLink:
-				pr, err := dynamiclink.FromPublicData(b.Name, bytes.NewReader(b.Data))
+				pr, err := dynamiclinkpublic.FromPublicData(b.Name, bytes.NewReader(b.Data))
 				require.NoError(t, err)
 				elink, err := io.ReadAll(pr.GetEncryptedLinkReader())
 				require.NoError(t, err)
@@ -85,10 +85,10 @@ func TestDatastoreBlobs(t *testing.T) {
 }
 
 func TestDynamicLinkPropagation(t *testing.T) {
-	var prev *dynamiclink.PublicReader
+	var prev *dynamiclinkpublic.PublicReader
 	for _, b := range testvectors.DynamicLinkPropagation {
 		require.True(t, b.Name.Equal(testvectors.DynamicLinkPropagation[0].Name))
-		pr, err := dynamiclink.FromPublicData(b.Name, bytes.NewReader(b.Data))
+		pr, err := dynamiclinkpublic.FromPublicData(b.Name, bytes.NewReader(b.Data))
 		require.NoError(t, err)
 		if prev != nil {
 			require.True(t, pr.GreaterThan(prev))

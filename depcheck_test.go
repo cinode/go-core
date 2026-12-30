@@ -64,7 +64,7 @@ var allowedProduction = map[string]bool{
 
 // Directories with test helpers that are allowed to use the testing package
 var testHelperDirs = []string{
-	"datastore/conformance/",
+	"public/datastore/conformance/",
 	"internal/picotestify/",
 }
 

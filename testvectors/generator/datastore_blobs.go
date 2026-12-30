@@ -27,8 +27,8 @@ import (
 	"path/filepath"
 	"text/template"
 
-	"github.com/cinode/go-core/base58"
 	"github.com/cinode/go-core/internal/cutl"
+	"github.com/cinode/go-core/public/base58"
 )
 
 type blobData struct {

@@ -23,8 +23,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/cinode/go-core/blobtypes"
-	"github.com/cinode/go-core/blobtypes/dynamiclink"
+	"github.com/cinode/go-core/public/blobtypes"
+	"github.com/cinode/go-core/public/blobtypes/dynamiclinkpublic"
 	"github.com/cinode/go-core/testvectors"
 )
 
@@ -107,7 +107,7 @@ func TestDatastoreBlobsAcceptedByCore(t *testing.T) {
 		if b.Name.Type() != blobtypes.DynamicLink {
 			continue
 		}
-		dl, err := dynamiclink.FromPublicData(b.Name, bytes.NewReader(b.Data))
+		dl, err := dynamiclinkpublic.FromPublicData(b.Name, bytes.NewReader(b.Data))
 		if err != nil {
 			t.Fatalf("blob %s rejected by core: %v", b.Name, err)
 		}

@@ -17,9 +17,9 @@ limitations under the License.
 package testvectors
 
 import (
-	"github.com/cinode/go-core/base58"
-	"github.com/cinode/go-core/blob"
 	"github.com/cinode/go-core/internal/cutl"
+	"github.com/cinode/go-core/public/base58"
+	"github.com/cinode/go-core/public/blob"
 )
 
 // DatastoreBlob is a valid blob dataset that can be stored in a datastore
