@@ -19,7 +19,6 @@ package testvectors
 import (
 	"embed"
 	"encoding/json"
-	"io/fs"
 	"strings"
 
 	"github.com/cinode/go-core/internal/cutl"
@@ -29,35 +28,42 @@ import (
 var testVectorsData embed.FS
 
 // TestCases contains all embedded test cases, sorted by name
-var TestCases = func() []*TestCase {
-	var testCases []*TestCase
+var TestCases = loadTestCases("data")
 
-	err := fs.WalkDir(testVectorsData, "data", func(path string, d fs.DirEntry, err error) error {
-		cutl.PanicIfError(err)
-
-		if d.IsDir() || !strings.HasSuffix(path, ".json") {
-			return nil
-		}
-
-		data, err := fs.ReadFile(testVectorsData, path)
-		cutl.PanicIfError(err)
-
-		testCase := TestCase{}
-
-		dec := json.NewDecoder(strings.NewReader(string(data)))
-		dec.DisallowUnknownFields()
-		cutl.PanicIfError(dec.Decode(&testCase))
-
-		testCase.Details = strings.Join(testCase.DetailsLines, "\n")
-
-		testCases = append(testCases, &testCase)
-
-		return nil
-	})
+// loadTestCases recursively loads test cases from given embedded directory,
+// in lexical order of paths
+func loadTestCases(dir string) []*TestCase {
+	entries, err := testVectorsData.ReadDir(dir)
 	cutl.PanicIfError(err)
 
+	var testCases []*TestCase
+	for _, e := range entries {
+		path := dir + "/" + e.Name()
+
+		switch {
+		case e.IsDir():
+			testCases = append(testCases, loadTestCases(path)...)
+		case strings.HasSuffix(path, ".json"):
+			testCases = append(testCases, loadTestCase(path))
+		}
+	}
 	return testCases
-}()
+}
+
+func loadTestCase(path string) *TestCase {
+	data, err := testVectorsData.ReadFile(path)
+	cutl.PanicIfError(err)
+
+	testCase := TestCase{}
+
+	dec := json.NewDecoder(strings.NewReader(string(data)))
+	dec.DisallowUnknownFields()
+	cutl.PanicIfError(dec.Decode(&testCase))
+
+	testCase.Details = strings.Join(testCase.DetailsLines, "\n")
+
+	return &testCase
+}
 
 // TestCasesByName contains all embedded test cases indexed by their names
 var TestCasesByName = func() map[string]*TestCase {
@@ -69,4 +75,4 @@ var TestCasesByName = func() map[string]*TestCase {
 }()
 
 // FS returns the raw embedded JSON files (rooted at "data")
-func FS() fs.FS { return testVectorsData }
+func FS() embed.FS { return testVectorsData }
