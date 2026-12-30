@@ -25,6 +25,7 @@ import (
 	"github.com/cinode/go-core/blob"
 	"github.com/cinode/go-core/blobtypes"
 	"github.com/cinode/go-core/datastore"
+	"github.com/cinode/go-core/internal/cutl"
 	"github.com/cinode/go-core/internal/picotestify/require"
 )
 
@@ -37,14 +38,18 @@ type sbTest struct {
 }
 
 var sbTests = []sbTest{
-	{testStorageKind, "Kind"},
+	{testStorageKind, "KindAndAddress"},
 	{testStorageOpenFailureNotFound, "OpenFailureNotFound"},
 	{testStorageSaveOpenSuccess, "SaveOpenSuccess"},
 	{testStorageSaveOpenCancelSuccess, "SaveOpenCancelSuccess"},
 	{testStorageDelete, "Delete"},
-	{testStorageTooManySimultaneousSaves, "TooManySimultaneousSaves"},
+	{testStorageSimultaneousSaves, "SimultaneousSaves"},
 	{testStorageSaveWhileDeleting, "SaveWhileDeleting"},
-	{testStorageCancelAfterClose, "CancelAfterCloseIsHarmless"},
+	{testStorageCancelAfterDelete, "CancelAfterDelete"},
+	{testStorageDeleteWhileReading, "DeleteWhileReading"},
+	{testStorageOverwriteWhileReading, "OverwriteWhileReading"},
+	{testStorageSingleCallFinishesStream, "SingleCallFinishesStream"},
+	{testStorageCallsAfterFinish, "CallsAfterFinishDoNotChangeOutcome"},
 }
 
 // RunStorageBackendTests runs the whole storage backend conformance suite,
@@ -57,6 +62,12 @@ func RunStorageBackendTests(t *testing.T, newStorage StorageBackendFactory) {
 	for _, tc := range sbTests {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.fn(t, newStorage(t))
+		})
+	}
+	newDS := func(t *testing.T) datastore.DS { return datastore.New(newStorage(t)) }
+	for _, tc := range concurrencyTests {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.fn(t, newDS)
 		})
 	}
 }
@@ -181,22 +192,48 @@ func testStorageDelete(t *testing.T, st datastore.StorageBackend) {
 	}
 }
 
-func testStorageTooManySimultaneousSaves(t *testing.T, st datastore.StorageBackend) {
-	// Start the first writer
-	w1, err := st.OpenWriteStream(t.Context(), emptyBlobNameStatic)
+// requireUploadInProgressOrNil checks the result of a write that may be
+// rejected because of another write of the same blob in progress
+func requireUploadInProgressOrNil(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		require.ErrorIs(t, err, datastore.ErrUploadInProgress)
+	}
+}
+
+// Simultaneous writes of the same blob may be rejected with
+// ErrUploadInProgress, but at least one of them must succeed
+func testStorageSimultaneousSaves(t *testing.T, st datastore.StorageBackend) {
+	const data = "simultaneous"
+	name := sbName(data)
+
+	w1, err := st.OpenWriteStream(t.Context(), name)
+	require.NoError(t, err)
+	_, err = w1.Write([]byte(data))
 	require.NoError(t, err)
 
-	// Any attempt to update while the update is in progress should fail now
-	w2, err := st.OpenWriteStream(t.Context(), emptyBlobNameStatic)
-	require.ErrorIs(t, err, datastore.ErrUploadInProgress)
-	require.Nil(t, w2)
+	// Second write while the first one is in progress
+	succeeded := 0
+	w2, err := st.OpenWriteStream(t.Context(), name)
+	requireUploadInProgressOrNil(t, err)
+	if err == nil {
+		_, err = w2.Write([]byte(data))
+		require.NoError(t, err)
+		err = w2.Close()
+		requireUploadInProgressOrNil(t, err)
+		if err == nil {
+			succeeded++
+		}
+	}
 
-	// Finish the original ingestion
 	err = w1.Close()
-	require.NoError(t, err)
+	requireUploadInProgressOrNil(t, err)
+	if err == nil {
+		succeeded++
+	}
 
-	// We should be able to successfully read the ingested data
-	require.Equal(t, []byte{}, sbRead(t, st, emptyBlobNameStatic))
+	require.NotZero(t, succeeded)
+	require.Equal(t, []byte(data), sbRead(t, st, name))
 }
 
 func testStorageSaveWhileDeleting(t *testing.T, st datastore.StorageBackend) {
@@ -222,31 +259,182 @@ func testStorageSaveWhileDeleting(t *testing.T, st datastore.StorageBackend) {
 	require.True(t, sbExists(t, st, emptyBlobNameStatic))
 }
 
-// Calling Cancel after a successful Close must neither remove the blob nor
-// break uploads started later by other writers.
-func testStorageCancelAfterClose(t *testing.T, st datastore.StorageBackend) {
-	w1, err := st.OpenWriteStream(t.Context(), emptyBlobNameStatic)
+func sbName(s string) *blob.Name {
+	h := sha256.Sum256([]byte(s))
+	return cutl.Must(blob.NameFromHashAndType(h[:], blobtypes.Static))
+}
+
+// A write canceled after the blob was deleted must not bring it back
+func testStorageCancelAfterDelete(t *testing.T, st datastore.StorageBackend) {
+	name := sbName("cancel after delete")
+	sbWrite(t, st, name, "old")
+
+	w, err := st.OpenWriteStream(t.Context(), name)
 	require.NoError(t, err)
-	_, err = w1.Write([]byte("data1"))
-	require.NoError(t, err)
-	require.NoError(t, w1.Close())
-
-	w2, err := st.OpenWriteStream(t.Context(), emptyBlobNameStatic)
+	_, err = w.Write([]byte("new"))
 	require.NoError(t, err)
 
-	// Late cancel of the first writer
-	w1.Cancel()
+	require.NoError(t, st.Delete(t.Context(), name))
+	w.Cancel()
 
-	require.True(t, sbExists(t, st, emptyBlobNameStatic))
-	require.Equal(t, []byte("data1"), sbRead(t, st, emptyBlobNameStatic))
+	require.False(t, sbExists(t, st, name))
+	r, err := st.OpenReadStream(t.Context(), name)
+	require.ErrorIs(t, err, datastore.ErrNotFound)
+	require.Nil(t, r)
+}
 
-	// Second writer must still hold the upload lock
-	w3, err := st.OpenWriteStream(t.Context(), emptyBlobNameStatic)
-	require.ErrorIs(t, err, datastore.ErrUploadInProgress)
-	require.Nil(t, w3)
-
-	_, err = w2.Write([]byte("data2"))
+// openHalfRead writes the blob, opens it for reading and reads half of it
+func openHalfRead(
+	t *testing.T,
+	st datastore.StorageBackend,
+	name *blob.Name,
+	data string,
+) (r io.ReadCloser, half []byte) {
+	t.Helper()
+	sbWrite(t, st, name, data)
+	r, err := st.OpenReadStream(t.Context(), name)
 	require.NoError(t, err)
-	require.NoError(t, w2.Close())
-	require.Equal(t, []byte("data2"), sbRead(t, st, emptyBlobNameStatic))
+	half = make([]byte, len(data)/2)
+	_, err = io.ReadFull(r, half)
+	require.NoError(t, err)
+	return r, half
+}
+
+// requireFinishRead finishes an already opened half-read and checks the full content
+func requireFinishRead(t *testing.T, r io.ReadCloser, half []byte, data string) {
+	t.Helper()
+	rest, err := io.ReadAll(r)
+	require.NoError(t, err)
+	require.NoError(t, r.Close())
+	require.Equal(t, data, string(half)+string(rest))
+}
+
+// Deleting a blob that is being read succeeds immediately, the reader still
+// gets the complete old content
+func testStorageDeleteWhileReading(t *testing.T, st datastore.StorageBackend) {
+	const data = "content being read while deleted"
+	name := sbName(data)
+	r, half := openHalfRead(t, st, name, data)
+
+	require.NoError(t, st.Delete(t.Context(), name))
+	require.False(t, sbExists(t, st, name))
+
+	// The blob can be written again while the old reader is still open
+	sbWrite(t, st, name, "new")
+	require.Equal(t, []byte("new"), sbRead(t, st, name))
+
+	requireFinishRead(t, r, half, data)
+}
+
+// Overwriting a blob that is being read succeeds immediately, the reader
+// still gets the complete old content
+func testStorageOverwriteWhileReading(t *testing.T, st datastore.StorageBackend) {
+	const data = "content being read while overwritten"
+	name := sbName(data)
+	r, half := openHalfRead(t, st, name, data)
+
+	sbWrite(t, st, name, "new")
+	require.Equal(t, []byte("new"), sbRead(t, st, name))
+
+	requireFinishRead(t, r, half, data)
+}
+
+// finishMethods are the two ways of finishing a write stream
+var finishMethods = []struct {
+	finish func(t *testing.T, w datastore.WriteCloseCanceller)
+	name   string
+	commit bool
+}{
+	{func(t *testing.T, w datastore.WriteCloseCanceller) {
+		t.Helper()
+		require.NoError(t, w.Close())
+	}, "Close", true},
+	{func(t *testing.T, w datastore.WriteCloseCanceller) {
+		t.Helper()
+		w.Cancel()
+	}, "Cancel", false},
+}
+
+func sbWrite(t *testing.T, st datastore.StorageBackend, name *blob.Name, data string) {
+	t.Helper()
+	w, err := st.OpenWriteStream(t.Context(), name)
+	require.NoError(t, err)
+	_, err = w.Write([]byte(data))
+	require.NoError(t, err)
+	require.NoError(t, w.Close())
+}
+
+// Contract rule 3: a single Close or Cancel call must be enough to finish
+// the stream, including releasing the upload lock.
+func testStorageSingleCallFinishesStream(t *testing.T, st datastore.StorageBackend) {
+	for _, m := range finishMethods {
+		t.Run(m.name, func(t *testing.T) {
+			name := sbName("single call " + m.name)
+
+			w, err := st.OpenWriteStream(t.Context(), name)
+			require.NoError(t, err)
+			_, err = w.Write([]byte("data"))
+			require.NoError(t, err)
+
+			m.finish(t, w)
+			require.Equal(t, m.commit, sbExists(t, st, name))
+
+			// No other call was made, the stream must not hold the lock anymore
+			w2, err := st.OpenWriteStream(t.Context(), name)
+			require.NoError(t, err)
+			_, err = w2.Write([]byte("data2"))
+			require.NoError(t, err)
+			require.NoError(t, w2.Close())
+			require.Equal(t, []byte("data2"), sbRead(t, st, name))
+		})
+	}
+}
+
+// Contract rule 4: any call after the deciding Close or Cancel must not
+// change the outcome nor affect other (newer) streams of the same blob.
+// Values returned from such calls are not checked - they are not specified.
+func testStorageCallsAfterFinish(t *testing.T, st datastore.StorageBackend) {
+	for _, first := range finishMethods {
+		for _, second := range finishMethods {
+			t.Run(first.name+" then "+second.name, func(t *testing.T) {
+				name := sbName("calls after finish " + first.name + second.name)
+
+				// Previous content, must survive a rollback
+				sbWrite(t, st, name, "old")
+
+				w1, err := st.OpenWriteStream(t.Context(), name)
+				require.NoError(t, err)
+				_, err = w1.Write([]byte("new"))
+				require.NoError(t, err)
+				first.finish(t, w1)
+
+				expected := []byte("old")
+				if first.commit {
+					expected = []byte("new")
+				}
+				require.Equal(t, expected, sbRead(t, st, name))
+
+				// A newer stream of the same blob
+				w2, err := st.OpenWriteStream(t.Context(), name)
+				require.NoError(t, err)
+				_, err = w2.Write([]byte("newer"))
+				require.NoError(t, err)
+
+				// Late calls on the finished stream, results are ignored on purpose
+				_, _ = w1.Write([]byte("garbage"))
+				if second.commit {
+					_ = w1.Close()
+				} else {
+					w1.Cancel()
+				}
+
+				// The outcome of the first call is unchanged
+				require.Equal(t, expected, sbRead(t, st, name))
+
+				// The newer stream can still commit its data
+				require.NoError(t, w2.Close())
+				require.Equal(t, []byte("newer"), sbRead(t, st, name))
+			})
+		}
+	}
 }

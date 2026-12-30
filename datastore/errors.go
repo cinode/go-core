@@ -22,7 +22,15 @@ var (
 	// ErrNotFound will be used when blob with given name was not found in datastore
 	ErrNotFound = errors.New("not found")
 
-	// ErrUploadInProgress will be used when another write of the same blob
-	// is already in progress
+	// ErrUploadInProgress may be returned when another write of the same blob
+	// is already in progress. Rejecting such writes is a tolerated
+	// simplification of storage backends, at least one of simultaneous
+	// writes must succeed, see StorageBackend.OpenWriteStream.
 	ErrUploadInProgress = errors.New("another write of the same blob is already in progress")
+
+	// errStreamFinished is returned by the in-memory storage backend when a write
+	// stream is used after it was already finished with Close or Cancel. It is
+	// intentionally not exported: values returned from such calls are not a part
+	// of the WriteCloseCanceller contract.
+	errStreamFinished = errors.New("operation on a finished stream")
 )

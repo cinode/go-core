@@ -73,23 +73,34 @@ type memoryWriteCloser struct {
 	m *memory
 	b *bytes.Buffer
 	n string
+
+	// finished is set once Close or Cancel was called, methods of a single
+	// stream are never called concurrently thus no locking is needed
+	finished bool
 }
 
 func (w *memoryWriteCloser) Write(b []byte) (int, error) {
+	if w.finished {
+		return 0, errStreamFinished
+	}
 	return w.b.Write(b)
 }
 
-// release removes the upload lock, only if it is still owned by this writer.
-// Must be called with the memory lock held.
-func (w *memoryWriteCloser) release() bool {
-	if w.m.block[w.n] != w {
-		return false
-	}
+// release removes the upload lock held by this writer.
+//
+// The lock is guaranteed to be still owned by this writer: it is only
+// removed here and release is called at most once (guarded by the finished
+// flag). Must be called with the memory lock held.
+func (w *memoryWriteCloser) release() {
 	delete(w.m.block, w.n)
-	return true
 }
 
 func (w *memoryWriteCloser) Cancel() {
+	if w.finished {
+		return
+	}
+	w.finished = true
+
 	w.m.rw.Lock()
 	defer w.m.rw.Unlock()
 
@@ -97,12 +108,15 @@ func (w *memoryWriteCloser) Cancel() {
 }
 
 func (w *memoryWriteCloser) Close() error {
+	if w.finished {
+		return errStreamFinished
+	}
+	w.finished = true
+
 	w.m.rw.Lock()
 	defer w.m.rw.Unlock()
 
-	if !w.release() {
-		return io.ErrClosedPipe
-	}
+	w.release()
 	w.m.bmap[w.n] = w.b.Bytes()
 	return nil
 }
