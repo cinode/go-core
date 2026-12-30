@@ -147,6 +147,18 @@ func NoError(t TestingT, err error, msgAndArgs ...any) bool {
 	return false
 }
 
+func Error(t TestingT, err error, msgAndArgs ...any) bool {
+	t.Helper()
+
+	if err != nil {
+		return true
+	}
+
+	fail(t, msgAndArgs, "An error is expected but got nil.")
+
+	return false
+}
+
 func ErrorIs(t TestingT, err, target error, msgAndArgs ...any) bool {
 	t.Helper()
 

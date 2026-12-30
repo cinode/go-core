@@ -86,6 +86,11 @@ func TestRequire(t *testing.T) {
 			fail: func(t require.TestingT) { require.NotNil(t, nil) },
 		},
 		{
+			name: "Error",
+			pass: func(t require.TestingT) { require.Error(t, errors.New("error")) },
+			fail: func(t require.TestingT) { require.Error(t, nil) },
+		},
+		{
 			name: "NoError",
 			pass: func(t require.TestingT) { require.NoError(t, nil) },
 			fail: func(t require.TestingT) { require.NoError(t, errors.New("error")) },
