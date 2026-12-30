@@ -67,8 +67,12 @@ type StorageBackend interface {
 	// by the core.
 	Kind() string
 
-	// Address returns an opaque, human-readable identifier of the storage
-	// instance. It is informational only and never interpreted by the core.
+	// Address returns a human-readable identifier of the storage
+	// instance in the form <scheme>://<location>. The scheme follows RFC 3986
+	// (a letter followed by letters, digits, '+', '-' or '.') and tells what
+	// kind of storage the address refers to, the format of the location
+	// (possibly empty) depends on the scheme. The core never interprets the
+	// address, tools may use it to open the same storage again.
 	Address() string
 
 	// OpenReadStream opens blob data for reading, must return ErrNotFound

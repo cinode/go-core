@@ -93,7 +93,7 @@ func sbRead(t *testing.T, st datastore.StorageBackend, name *blob.Name) []byte {
 
 func testStorageKind(t *testing.T, st datastore.StorageBackend) {
 	require.NotEmpty(t, st.Kind())
-	require.NotEmpty(t, st.Address())
+	requireValidAddress(t, st.Address())
 }
 
 func testStorageOpenFailureNotFound(t *testing.T, st datastore.StorageBackend) {
