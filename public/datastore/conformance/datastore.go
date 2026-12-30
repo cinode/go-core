@@ -36,18 +36,18 @@ import (
 	"github.com/cinode/go-core/internal/picotestify/require"
 	"github.com/cinode/go-core/public/blob"
 	"github.com/cinode/go-core/public/blobtypes"
-	"github.com/cinode/go-core/public/blobtypes/dynamicblobpublic"
+	"github.com/cinode/go-core/public/blobtypes/dynamicpublic"
 	"github.com/cinode/go-core/public/datastore"
 	"github.com/cinode/go-core/testvectors"
 )
 
 var (
-	emptyBlobNameStatic      = mustName(sha256.New().Sum(nil), blobtypes.Static)
-	emptyBlobNameDynamicBlob = mustName(sha256.New().Sum(nil), blobtypes.DynamicBlob)
+	emptyBlobNameStatic  = mustName(sha256.New().Sum(nil), blobtypes.Static)
+	emptyBlobNameDynamic = mustName(sha256.New().Sum(nil), blobtypes.Dynamic)
 
 	emptyBlobNamesOfAllTypes = []*blob.Name{
 		emptyBlobNameStatic,
-		emptyBlobNameDynamicBlob,
+		emptyBlobNameDynamic,
 	}
 )
 
@@ -76,8 +76,8 @@ var dsTests = []dsTest{
 	{testAddress, "Address"},
 	{testSimultaneousReads, "SimultaneousReads"},
 	{testSimultaneousUpdates, "SimultaneousUpdates"},
-	{testDynamicBlobPropagation, "DynamicBlobPropagation"},
-	{testDynamicBlobRejectsInvalidUpdate, "DynamicBlobRejectsInvalidUpdate"},
+	{testDynamicPropagation, "DynamicPropagation"},
+	{testDynamicRejectsInvalidUpdate, "DynamicRejectsInvalidUpdate"},
 }
 
 // RunDatastoreTests runs the whole datastore conformance suite, each test
@@ -349,14 +349,14 @@ func testSimultaneousUpdates(t *testing.T, ds *datastore.DS) {
 	require.Equal(t, b.Data, readAll(t, ds, b.Name))
 }
 
-func readDynamicBlobData(t *testing.T, ds *datastore.DS) []byte {
+func readDynamicData(t *testing.T, ds *datastore.DS) []byte {
 	t.Helper()
-	name := testvectors.DynamicBlobPropagation[0].Name
+	name := testvectors.DynamicPropagation[0].Name
 
 	r, err := ds.Open(t.Context(), name)
 	require.NoError(t, err)
 
-	db, err := dynamicblobpublic.FromPublicData(name, r)
+	db, err := dynamicpublic.FromPublicData(name, r)
 	require.NoError(t, err)
 
 	eblob, err := io.ReadAll(db.GetEncryptedBlobDataReader())
@@ -368,8 +368,8 @@ func readDynamicBlobData(t *testing.T, ds *datastore.DS) []byte {
 	return eblob
 }
 
-func testDynamicBlobPropagation(t *testing.T, ds *datastore.DS) {
-	data := testvectors.DynamicBlobPropagation
+func testDynamicPropagation(t *testing.T, ds *datastore.DS) {
+	data := testvectors.DynamicPropagation
 	for i, step := range []struct{ update, expect int }{
 		{0, 0},
 		{1, 1},
@@ -380,13 +380,13 @@ func testDynamicBlobPropagation(t *testing.T, ds *datastore.DS) {
 	} {
 		t.Run(fmt.Sprint(i), func(t *testing.T) {
 			update(t, ds, data[step.update])
-			require.Equal(t, data[step.expect].Expected, readDynamicBlobData(t, ds))
+			require.Equal(t, data[step.expect].Expected, readDynamicData(t, ds))
 		})
 	}
 }
 
-func testDynamicBlobRejectsInvalidUpdate(t *testing.T, ds *datastore.DS) {
-	data := testvectors.DynamicBlobPropagation
+func testDynamicRejectsInvalidUpdate(t *testing.T, ds *datastore.DS) {
+	data := testvectors.DynamicPropagation
 	update(t, ds, data[0])
 
 	// Corrupt the newest version, it must not replace the older valid one
@@ -395,5 +395,5 @@ func testDynamicBlobRejectsInvalidUpdate(t *testing.T, ds *datastore.DS) {
 	err := ds.Update(t.Context(), data[2].Name, bytes.NewReader(corrupted))
 	require.ErrorIs(t, err, blobtypes.ErrValidationFailed)
 
-	require.Equal(t, data[0].Expected, readDynamicBlobData(t, ds))
+	require.Equal(t, data[0].Expected, readDynamicData(t, ds))
 }

@@ -25,5 +25,5 @@ limitations under the License.
 // DecryptedDataset).
 //
 // Additionally the package exposes a small set of blobs used by datastore
-// conformance tests (DatastoreBlobs, DynamicBlobPropagation).
+// conformance tests (DatastoreBlobs, DynamicPropagation).
 package testvectors

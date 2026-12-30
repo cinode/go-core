@@ -168,8 +168,8 @@ func TestDatastoreReadFailure(t *testing.T) {
 		require.Nil(t, r)
 	}
 
-	// Dynamic blob update must compare with the current version
-	db := testvectors.DynamicBlobPropagation[0]
+	// Dynamic update must compare with the current version
+	db := testvectors.DynamicPropagation[0]
 	err := ds.Update(t.Context(), db.Name, bytes.NewReader(db.Data))
 	require.ErrorIs(t, err, errRet)
 }
@@ -197,8 +197,8 @@ func TestDatastoreDetectCorruptedStorage(t *testing.T) {
 		require.NoError(t, err)
 	})
 
-	t.Run("dynamic blob", func(t *testing.T) {
-		db := testvectors.DynamicBlobPropagation[0]
+	t.Run("dynamic", func(t *testing.T) {
+		db := testvectors.DynamicPropagation[0]
 		var rc *closeTracker
 		ds := New(&mockStore{
 			fOpenReadStream: func(ctx context.Context, name *blob.Name) (io.ReadCloser, error) {
@@ -267,19 +267,19 @@ func TestNewNilBackendPanics(t *testing.T) {
 	})
 }
 
-func TestOpenDynamicBlob(t *testing.T) {
+func TestOpenDynamic(t *testing.T) {
 	ds := InMemory()
-	db := testvectors.DynamicBlobPropagation[0]
+	db := testvectors.DynamicPropagation[0]
 
-	_, _, err := ds.OpenDynamicBlob(t.Context(), emptyBlobNameStatic)
+	_, _, err := ds.OpenDynamic(t.Context(), emptyBlobNameStatic)
 	require.ErrorIs(t, err, blobtypes.ErrUnknownBlobType)
 
-	_, _, err = ds.OpenDynamicBlob(t.Context(), db.Name)
+	_, _, err = ds.OpenDynamic(t.Context(), db.Name)
 	require.ErrorIs(t, err, ErrNotFound)
 
 	require.NoError(t, ds.Update(t.Context(), db.Name, bytes.NewReader(db.Data)))
 
-	pr, closer, err := ds.OpenDynamicBlob(t.Context(), db.Name)
+	pr, closer, err := ds.OpenDynamic(t.Context(), db.Name)
 	require.NoError(t, err)
 	data, err := io.ReadAll(pr.GetPublicDataReader())
 	require.NoError(t, err)

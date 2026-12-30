@@ -190,7 +190,7 @@ func testConcurrentUpdateFailureReleasesLock(t *testing.T, newDS DatastoreFactor
 }
 
 func testConcurrentOverwriteKeepsOldContentVisible(t *testing.T, newDS DatastoreFactory) {
-	blobs := testvectors.DynamicBlobPropagation
+	blobs := testvectors.DynamicPropagation
 	ds := newDS(t)
 	require.NoError(t, ds.Update(t.Context(), blobs[0].Name, bytes.NewReader(blobs[0].Data)))
 
@@ -220,7 +220,7 @@ func testConcurrentOverwriteKeepsOldContentVisible(t *testing.T, newDS Datastore
 }
 
 func testConcurrentOlderBlobUpdateIsIgnored(t *testing.T, newDS DatastoreFactory) {
-	blobs := testvectors.DynamicBlobPropagation
+	blobs := testvectors.DynamicPropagation
 	ds := newDS(t)
 	require.NoError(t, ds.Update(t.Context(), blobs[2].Name, bytes.NewReader(blobs[2].Data)))
 
@@ -324,7 +324,7 @@ func testConcurrentUpdatesAtLeastOneSucceeds(t *testing.T, newDS DatastoreFactor
 }
 
 func testConcurrentCorruptedUpdateDoesNotReplace(t *testing.T, newDS DatastoreFactory) {
-	blobs := testvectors.DynamicBlobPropagation
+	blobs := testvectors.DynamicPropagation
 	ds := newDS(t)
 	require.NoError(t, ds.Update(t.Context(), blobs[0].Name, bytes.NewReader(blobs[0].Data)))
 

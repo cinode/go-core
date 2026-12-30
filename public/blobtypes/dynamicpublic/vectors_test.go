@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-package dynamicblobpublic_test
+package dynamicpublic_test
 
 import (
 	"bytes"
@@ -23,7 +23,7 @@ import (
 
 	"github.com/cinode/go-core/internal/picotestify/require"
 	"github.com/cinode/go-core/public/blob"
-	"github.com/cinode/go-core/public/blobtypes/dynamicblobpublic"
+	"github.com/cinode/go-core/public/blobtypes/dynamicpublic"
 	"github.com/cinode/go-core/testvectors"
 )
 
@@ -40,7 +40,7 @@ func TestVectorsPublicScope(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				pr, err := dynamicblobpublic.FromPublicData(bn, bytes.NewReader(tc.UpdateDataset))
+				pr, err := dynamicpublic.FromPublicData(bn, bytes.NewReader(tc.UpdateDataset))
 				if err != nil {
 					return err
 				}
@@ -67,7 +67,7 @@ func TestVectorsReSerialization(t *testing.T) {
 		t.Run(tc.Name, func(t *testing.T) {
 			bn, err := blob.NameFromBytes(tc.BlobName)
 			require.NoError(t, err)
-			pr, err := dynamicblobpublic.FromPublicData(bn, bytes.NewReader(tc.UpdateDataset))
+			pr, err := dynamicpublic.FromPublicData(bn, bytes.NewReader(tc.UpdateDataset))
 			require.NoError(t, err)
 			data, err := io.ReadAll(pr.GetPublicDataReader())
 			require.NoError(t, err)

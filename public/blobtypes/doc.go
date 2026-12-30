@@ -19,5 +19,5 @@ limitations under the License.
 //
 // Type-specific logic lives in sub-packages:
 //   - staticpublic: content-addressed blobs (name = sha256 of the content)
-//   - dynamicblobpublic: signed, updatable blobs (name derived from ed25519 public key and nonce)
+//   - dynamicpublic: signed, updatable blobs (name derived from ed25519 public key and nonce)
 package blobtypes

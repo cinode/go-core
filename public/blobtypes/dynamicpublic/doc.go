@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Package dynamicblobpublic implements the public-layer part of dynamic blobs.
+// Package dynamicpublic implements the public-layer part of dynamic blobs.
 //
 // A dynamic blob is an updatable blob. Its name is derived from the
 // publisher's ed25519 public key and a nonce:
@@ -43,4 +43,4 @@ limitations under the License.
 //
 // Encryption of the blob data, the key validation block and IV derivation
 // belong to the private layer and are not part of this package.
-package dynamicblobpublic
+package dynamicpublic

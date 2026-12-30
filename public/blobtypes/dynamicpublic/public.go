@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-package dynamicblobpublic
+package dynamicpublic
 
 import (
 	"bytes"
@@ -56,7 +56,7 @@ type Public struct {
 // NewPublic creates blob's public identity from a public key and a nonce
 func NewPublic(publicKey ed25519.PublicKey, nonce uint64) (Public, error) {
 	if len(publicKey) != ed25519.PublicKeySize {
-		return Public{}, ErrInvalidDynamicBlobPublicKey
+		return Public{}, ErrInvalidDynamicPublicKey
 	}
 	return Public{
 		publicKey: bytes.Clone(publicKey),
@@ -78,7 +78,7 @@ func (d *Public) BlobName() *blob.Name {
 	storeBuff(hasher, d.publicKey)
 	storeUint64(hasher, d.nonce)
 
-	bn, _ := blob.NameFromHashAndType(hasher.Sum(nil), blobtypes.DynamicBlob)
+	bn, _ := blob.NameFromHashAndType(hasher.Sum(nil), blobtypes.Dynamic)
 	return bn
 }
 
@@ -126,7 +126,7 @@ func FromPublicData(name *blob.Name, r io.Reader) (*PublicReader, error) {
 	if reserved != ReservedByteValue {
 		return nil, fmt.Errorf(
 			"%w: %d, expected 0",
-			ErrInvalidDynamicBlobDataReservedByte, reserved,
+			ErrInvalidDynamicDataReservedByte, reserved,
 		)
 	}
 
@@ -141,7 +141,7 @@ func FromPublicData(name *blob.Name, r io.Reader) (*PublicReader, error) {
 	}
 
 	if !db.BlobName().Equal(name) {
-		return nil, ErrInvalidDynamicBlobDataBlobName
+		return nil, ErrInvalidDynamicDataBlobName
 	}
 
 	// 2. Structures related to dynamic blob data
@@ -182,7 +182,7 @@ func FromPublicData(name *blob.Name, r io.Reader) (*PublicReader, error) {
 			encryptedBlobDataHasher.Sum(nil),
 			db.signature,
 		) {
-			return nil, ErrInvalidDynamicBlobDataSignature
+			return nil, ErrInvalidDynamicDataSignature
 		}
 
 		return eblob, nil
@@ -210,10 +210,10 @@ func NewSigned(
 	encryptedBlobData []byte,
 ) (*PublicReader, error) {
 	if len(privKey) != ed25519.PrivateKeySize {
-		return nil, ErrInvalidDynamicBlobPrivateKey
+		return nil, ErrInvalidDynamicPrivateKey
 	}
 	if len(iv) > MaxDynamicSizeBuffLen {
-		return nil, fmt.Errorf("%w: iv", ErrInvalidDynamicBlobDataBlockSize)
+		return nil, fmt.Errorf("%w: iv", ErrInvalidDynamicDataBlockSize)
 	}
 
 	pr := PublicReader{

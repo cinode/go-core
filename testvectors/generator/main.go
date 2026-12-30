@@ -35,7 +35,7 @@ import (
 var outDir = ".."
 
 func generateAll() {
-	generateJSONTestVectorsForDynamicBlobs()
+	generateJSONTestVectorsForDynamic()
 	generateDatastoreBlobs()
 }
 

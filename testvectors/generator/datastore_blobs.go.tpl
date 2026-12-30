@@ -61,13 +61,13 @@ var DatastoreBlobs = []DatastoreBlob{
 {{- end }}
 }
 
-// DynamicBlobPropagation contains consecutive versions of the same dynamic blob,
+// DynamicPropagation contains consecutive versions of the same dynamic blob,
 // each next one must win over all previous ones when applying the forward
 // progress rule.
 //
 //nolint:lll // test data vectors
-var DynamicBlobPropagation = []DatastoreBlob{
-{{- range .DynamicBlobPropagationData }}
+var DynamicPropagation = []DatastoreBlob{
+{{- range .DynamicPropagationData }}
 	{
 		nameFromString("{{ .Name }}"),
 		b58("{{ .Data }}"),

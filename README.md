@@ -22,7 +22,7 @@ storage.
 | `public/base58` | Base58 encoding |
 | `public/blobtypes` | Registry of blob types and shared validation errors |
 | `public/blobtypes/staticpublic` | Static blobs (public layer): name derived from the content hash, validation |
-| `public/blobtypes/dynamicblobpublic` | Dynamic blobs (public layer): dataset format, ed25519 signatures, validation, deterministic forward-progress ordering |
+| `public/blobtypes/dynamicpublic` | Dynamic blobs (public layer): dataset format, ed25519 signatures, validation, deterministic forward-progress ordering |
 | `public/datastore` | Concrete `DS` validating every blob on top of a `StorageBackend`, and an in-memory backend |
 | `public/datastore/conformance` | Conformance suites for `DS` and `StorageBackend` implementations |
 | `testvectors` | Language-independent JSON test vectors and datastore test blobs |

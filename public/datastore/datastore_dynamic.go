@@ -23,19 +23,19 @@ import (
 
 	"github.com/cinode/go-core/public/blob"
 	"github.com/cinode/go-core/public/blobtypes"
-	"github.com/cinode/go-core/public/blobtypes/dynamicblobpublic"
+	"github.com/cinode/go-core/public/blobtypes/dynamicpublic"
 )
 
-// OpenDynamicBlob opens a dynamic blob and returns its parsed public-layer
+// OpenDynamic opens a dynamic blob and returns its parsed public-layer
 // reader together with a closer for the underlying stream.
 //
 // This avoids parsing the public header and verifying the signature twice when
 // a higher layer needs access to the parsed PublicReader.
-func (ds *DS) OpenDynamicBlob(
+func (ds *DS) OpenDynamic(
 	ctx context.Context,
 	name *blob.Name,
-) (*dynamicblobpublic.PublicReader, io.Closer, error) {
-	if name.Type() != blobtypes.DynamicBlob {
+) (*dynamicpublic.PublicReader, io.Closer, error) {
+	if name.Type() != blobtypes.Dynamic {
 		return nil, nil, blobtypes.ErrUnknownBlobType
 	}
 
@@ -44,7 +44,7 @@ func (ds *DS) OpenDynamicBlob(
 		return nil, nil, err
 	}
 
-	db, err := dynamicblobpublic.FromPublicData(name, rc)
+	db, err := dynamicpublic.FromPublicData(name, rc)
 	if err != nil {
 		_ = rc.Close()
 		return nil, nil, err
@@ -58,7 +58,7 @@ func (ds *DS) OpenDynamicBlob(
 func (ds *DS) newBlobGreaterThanCurrent(
 	ctx context.Context,
 	name *blob.Name,
-	newBlob *dynamicblobpublic.PublicReader,
+	newBlob *dynamicpublic.PublicReader,
 ) (
 	bool, error,
 ) {
@@ -71,7 +71,7 @@ func (ds *DS) newBlobGreaterThanCurrent(
 	}
 	defer rc.Close()
 
-	db, err := dynamicblobpublic.FromPublicData(name, rc)
+	db, err := dynamicpublic.FromPublicData(name, rc)
 	if err != nil {
 		return false, err
 	}
@@ -79,7 +79,7 @@ func (ds *DS) newBlobGreaterThanCurrent(
 	return newBlob.GreaterThan(db), nil
 }
 
-func (ds *DS) updateDynamicBlob(ctx context.Context, name *blob.Name, updateStream io.Reader) error {
+func (ds *DS) updateDynamic(ctx context.Context, name *blob.Name, updateStream io.Reader) error {
 	ws, err := ds.s.OpenWriteStream(ctx, name)
 	if err != nil {
 		return err
@@ -88,7 +88,7 @@ func (ds *DS) updateDynamicBlob(ctx context.Context, name *blob.Name, updateStre
 	defer tx.rollback()
 
 	// Start parsing the update blob - it will raise an error if blob can not be validated
-	updatedBlob, err := dynamicblobpublic.FromPublicData(name, updateStream)
+	updatedBlob, err := dynamicpublic.FromPublicData(name, updateStream)
 	if err != nil {
 		return err
 	}

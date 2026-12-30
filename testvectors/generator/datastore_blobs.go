@@ -55,7 +55,7 @@ func staticBlob(data string) blobData {
 	}
 }
 
-func dynamicBlob(data string, version uint64, seed int) blobData {
+func dynamic(data string, version uint64, seed int) blobData {
 	baseSeed := []byte{
 		byte((seed >> 8) & 0xff), byte(seed & 0xff),
 		// That's some random byte sequence, fixed here to ensure we're regenerating the same dataset
@@ -105,14 +105,14 @@ func generateDatastoreBlobsCode() []byte {
 			staticBlob("Test"),
 			staticBlob("Test1"),
 			staticBlob(""),
-			dynamicBlob("Test", 0, 0),
-			dynamicBlob("Test1", 1, 1),
-			dynamicBlob("", 2, 2),
+			dynamic("Test", 0, 0),
+			dynamic("Test1", 1, 1),
+			dynamic("", 2, 2),
 		},
-		"DynamicBlobPropagationData": []blobData{
-			dynamicBlob("Test1", 10000, 999),
-			dynamicBlob("Test2", 20000, 999),
-			dynamicBlob("Test3", 20000, 999),
+		"DynamicPropagationData": []blobData{
+			dynamic("Test1", 10000, 999),
+			dynamic("Test2", 20000, 999),
+			dynamic("Test3", 20000, 999),
 		},
 	})
 	cutl.PanicIfError(err)

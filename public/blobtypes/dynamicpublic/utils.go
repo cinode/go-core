@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-package dynamicblobpublic
+package dynamicpublic
 
 import (
 	"encoding/binary"
@@ -35,7 +35,7 @@ func panicIf(b bool, msg any) {
 func readBuff(r io.Reader, buff []byte, n string) error {
 	_, err := io.ReadFull(r, buff)
 	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-		return fmt.Errorf("%w while reading %s", ErrInvalidDynamicBlobDataTruncated, n)
+		return fmt.Errorf("%w while reading %s", ErrInvalidDynamicDataTruncated, n)
 	}
 	if err != nil {
 		return err
@@ -49,7 +49,7 @@ func readDynamicSizeBuff(r io.Reader, n string) ([]byte, error) {
 		return nil, err
 	}
 	if size > MaxDynamicSizeBuffLen {
-		return nil, fmt.Errorf("%w while reading %s", ErrInvalidDynamicBlobDataBlockSize, n)
+		return nil, fmt.Errorf("%w while reading %s", ErrInvalidDynamicDataBlockSize, n)
 	}
 	ret := make([]byte, size)
 	err = readBuff(r, ret, n)

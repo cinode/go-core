@@ -134,7 +134,7 @@ func genAll(gp gp) (dataset, blobName, key, decrypted []byte) {
 	defF(&gp.keyGenSignature)
 	def(&gp.keyGenHashPrefix, 0x01)        // Hasher for key
 	def(&gp.keyGenHashEncryptionAlg, 0x00) // Hasher for chacha20
-	def(&gp.keyGenHashBlobType, 0x02)      // Dynamic blob type
+	def(&gp.keyGenHashBlobType, 0x02)      // Dynamic type
 	def(&gp.keyType, 0x00)                 // chacha20 key type
 	defF(&gp.keyBytes)
 	def(&gp.blobDataPrefix, 0x00)
@@ -144,7 +144,7 @@ func genAll(gp gp) (dataset, blobName, key, decrypted []byte) {
 	defF(&gp.keyValidationBlockLength)
 	def(&gp.ivGenHashPrefix, 0x02)    // Hasher for iv
 	def(&gp.ivGenEncryptionAlg, 0x00) // Hasher for chacha20
-	def(&gp.ivGenBlobType, 0x02)      // Dynamic blob type
+	def(&gp.ivGenBlobType, 0x02)      // Dynamic type
 	defF(&gp.ivGenBlobNameLength)
 	defF(&gp.ivGenBlobName)
 	defF(&gp.ivGenContentVersion)
@@ -326,7 +326,7 @@ func writeBlobData(tc TestCase) {
 	cutl.PanicIfError(err)
 }
 
-func generateJSONTestVectorsForDynamicBlobs() {
+func generateJSONTestVectorsForDynamic() {
 	// Completely valid blobs
 	for i := range 10 {
 		blobData := []byte(fmt.Sprintf("Link data %02d", i))

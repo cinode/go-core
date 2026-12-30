@@ -25,7 +25,7 @@ import (
 
 	"github.com/cinode/go-core/internal/picotestify/require"
 	"github.com/cinode/go-core/public/blobtypes"
-	"github.com/cinode/go-core/public/blobtypes/dynamicblobpublic"
+	"github.com/cinode/go-core/public/blobtypes/dynamicpublic"
 	"github.com/cinode/go-core/public/blobtypes/staticpublic"
 	"github.com/cinode/go-core/testvectors"
 )
@@ -71,8 +71,8 @@ func TestDatastoreBlobs(t *testing.T) {
 			case blobtypes.Static:
 				require.NoError(t, staticpublic.Validate(b.Name, b.Data))
 				require.Equal(t, b.Data, b.Expected)
-			case blobtypes.DynamicBlob:
-				pr, err := dynamicblobpublic.FromPublicData(b.Name, bytes.NewReader(b.Data))
+			case blobtypes.Dynamic:
+				pr, err := dynamicpublic.FromPublicData(b.Name, bytes.NewReader(b.Data))
 				require.NoError(t, err)
 				eblob, err := io.ReadAll(pr.GetEncryptedBlobDataReader())
 				require.NoError(t, err)
@@ -84,11 +84,11 @@ func TestDatastoreBlobs(t *testing.T) {
 	}
 }
 
-func TestDynamicBlobPropagation(t *testing.T) {
-	var prev *dynamicblobpublic.PublicReader
-	for _, b := range testvectors.DynamicBlobPropagation {
-		require.True(t, b.Name.Equal(testvectors.DynamicBlobPropagation[0].Name))
-		pr, err := dynamicblobpublic.FromPublicData(b.Name, bytes.NewReader(b.Data))
+func TestDynamicPropagation(t *testing.T) {
+	var prev *dynamicpublic.PublicReader
+	for _, b := range testvectors.DynamicPropagation {
+		require.True(t, b.Name.Equal(testvectors.DynamicPropagation[0].Name))
+		pr, err := dynamicpublic.FromPublicData(b.Name, bytes.NewReader(b.Data))
 		require.NoError(t, err)
 		if prev != nil {
 			require.True(t, pr.GreaterThan(prev))

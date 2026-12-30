@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-package dynamicblobpublic
+package dynamicpublic
 
 import (
 	"bytes"
@@ -80,7 +80,7 @@ func (l *testBlob) dataset(t *testing.T, version uint64, data []byte) []byte {
 
 func TestNewPublic(t *testing.T) {
 	_, err := NewPublic(make([]byte, ed25519.PublicKeySize-1), 0)
-	require.ErrorIs(t, err, ErrInvalidDynamicBlobPublicKey)
+	require.ErrorIs(t, err, ErrInvalidDynamicPublicKey)
 	require.ErrorIs(t, err, blobtypes.ErrValidationFailed)
 
 	key := make([]byte, ed25519.PublicKeySize)
@@ -94,7 +94,7 @@ func TestNewPublic(t *testing.T) {
 	require.NotEqual(t, ed25519.PublicKey(key), p.PublicKey())
 
 	bn := p.BlobName()
-	require.Equal(t, blobtypes.DynamicBlob, bn.Type())
+	require.Equal(t, blobtypes.Dynamic, bn.Type())
 
 	p2, err := NewPublic(make([]byte, ed25519.PublicKeySize), 1235)
 	require.NoError(t, err)
@@ -106,12 +106,12 @@ func TestNewSigned(t *testing.T) {
 
 	t.Run("invalid private key", func(t *testing.T) {
 		_, err := NewSigned(l.priv[:10], l.nonce, 0, nil, nil)
-		require.ErrorIs(t, err, ErrInvalidDynamicBlobPrivateKey)
+		require.ErrorIs(t, err, ErrInvalidDynamicPrivateKey)
 	})
 
 	t.Run("iv too large", func(t *testing.T) {
 		_, err := NewSigned(l.priv, l.nonce, 0, make([]byte, MaxDynamicSizeBuffLen+1), nil)
-		require.ErrorIs(t, err, ErrInvalidDynamicBlobDataBlockSize)
+		require.ErrorIs(t, err, ErrInvalidDynamicDataBlockSize)
 	})
 
 	t.Run("max iv size", func(t *testing.T) {
@@ -153,7 +153,7 @@ func TestFromPublicData(t *testing.T) {
 		for i := range 1000 {
 			data := make([]byte, i)
 			db, err := FromPublicData(&blob.Name{}, bytes.NewReader(data))
-			require.ErrorIs(t, err, ErrInvalidDynamicBlobData)
+			require.ErrorIs(t, err, ErrInvalidDynamicData)
 			require.Nil(t, db)
 		}
 	})
@@ -166,7 +166,7 @@ func TestFromPublicData(t *testing.T) {
 			if err == nil {
 				_, err = io.ReadAll(db.GetEncryptedBlobDataReader())
 			}
-			require.ErrorIs(t, err, ErrInvalidDynamicBlobData, i)
+			require.ErrorIs(t, err, ErrInvalidDynamicData, i)
 		}
 	})
 
@@ -180,15 +180,15 @@ func TestFromPublicData(t *testing.T) {
 			if err == nil {
 				_, err = io.ReadAll(db.GetEncryptedBlobDataReader())
 			}
-			require.ErrorIs(t, err, ErrInvalidDynamicBlobData, i)
+			require.ErrorIs(t, err, ErrInvalidDynamicData, i)
 		}
 	})
 
 	t.Run("Do not accept the blob if reserved byte is not zero", func(t *testing.T) {
 		data := []byte{0xFF, 0, 0, 0}
 		db, err := FromPublicData(&blob.Name{}, bytes.NewReader(data))
-		require.ErrorIs(t, err, ErrInvalidDynamicBlobData)
-		require.ErrorIs(t, err, ErrInvalidDynamicBlobDataReservedByte)
+		require.ErrorIs(t, err, ErrInvalidDynamicData)
+		require.ErrorIs(t, err, ErrInvalidDynamicDataReservedByte)
 		require.Nil(t, db)
 	})
 
@@ -198,7 +198,7 @@ func TestFromPublicData(t *testing.T) {
 		ivLenOffset := 1 + ed25519.PublicKeySize + 8 + ed25519.SignatureSize + 8
 		data[ivLenOffset] = 0x80
 		db, err := FromPublicData(l.name(t), bytes.NewReader(data))
-		require.ErrorIs(t, err, ErrInvalidDynamicBlobDataBlockSize)
+		require.ErrorIs(t, err, ErrInvalidDynamicDataBlockSize)
 		require.Nil(t, db)
 	})
 
@@ -260,8 +260,8 @@ func TestFromPublicData(t *testing.T) {
 		require.NoError(t, err)
 
 		_, err = io.ReadAll(db2.GetEncryptedBlobDataReader())
-		require.ErrorIs(t, err, ErrInvalidDynamicBlobData)
-		require.ErrorIs(t, err, ErrInvalidDynamicBlobDataSignature)
+		require.ErrorIs(t, err, ErrInvalidDynamicData)
+		require.ErrorIs(t, err, ErrInvalidDynamicDataSignature)
 	})
 
 	t.Run("signature from a different key", func(t *testing.T) {
@@ -276,7 +276,7 @@ func TestFromPublicData(t *testing.T) {
 		db, err := FromPublicData(victim.name(t), bytes.NewReader(data))
 		require.NoError(t, err)
 		_, err = io.ReadAll(db.GetEncryptedBlobDataReader())
-		require.ErrorIs(t, err, ErrInvalidDynamicBlobDataSignature)
+		require.ErrorIs(t, err, ErrInvalidDynamicDataSignature)
 	})
 
 	t.Run("invalid blob name", func(t *testing.T) {
@@ -304,8 +304,8 @@ func TestFromPublicData(t *testing.T) {
 				db1data := d.db1.dataset(t, 0, nil)
 
 				db3, err := FromPublicData(d.db2.name(t), bytes.NewReader(db1data))
-				require.ErrorIs(t, err, ErrInvalidDynamicBlobData)
-				require.ErrorIs(t, err, ErrInvalidDynamicBlobDataBlobName)
+				require.ErrorIs(t, err, ErrInvalidDynamicData)
+				require.ErrorIs(t, err, ErrInvalidDynamicDataBlobName)
 				require.Nil(t, db3)
 
 				// Just as a sanity check - with correct blob name it must work
