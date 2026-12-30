@@ -22,33 +22,40 @@ import (
 	"io"
 
 	"github.com/cinode/go-core/blob"
+	"github.com/cinode/go-core/blobtypes"
 	"github.com/cinode/go-core/blobtypes/dynamiclink"
 )
 
-func (ds *datastore) openDynamicLink(ctx context.Context, name *blob.Name) (io.ReadCloser, error) {
+// OpenDynamicLink opens a dynamic link blob and returns its parsed public-layer
+// reader together with a closer for the underlying stream.
+//
+// This avoids parsing the public header and verifying the signature twice when
+// a higher layer needs access to the parsed PublicReader.
+func (ds *DS) OpenDynamicLink(
+	ctx context.Context,
+	name *blob.Name,
+) (*dynamiclink.PublicReader, io.Closer, error) {
+	if name.Type() != blobtypes.DynamicLink {
+		return nil, nil, blobtypes.ErrUnknownBlobType
+	}
+
 	rc, err := ds.s.OpenReadStream(ctx, name)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	dl, err := dynamiclink.FromPublicData(name, rc)
 	if err != nil {
-		rc.Close()
-		return nil, err
+		_ = rc.Close()
+		return nil, nil, err
 	}
 
-	return struct {
-		io.Reader
-		io.Closer
-	}{
-		Reader: dl.GetPublicDataReader(),
-		Closer: rc,
-	}, nil
+	return dl, rc, nil
 }
 
 // newLinkGreaterThanCurrent checks whether the new link should replace the
 // one currently stored (if any)
-func (ds *datastore) newLinkGreaterThanCurrent(
+func (ds *DS) newLinkGreaterThanCurrent(
 	ctx context.Context,
 	name *blob.Name,
 	newLink *dynamiclink.PublicReader,
@@ -72,7 +79,7 @@ func (ds *datastore) newLinkGreaterThanCurrent(
 	return newLink.GreaterThan(dl), nil
 }
 
-func (ds *datastore) updateDynamicLink(ctx context.Context, name *blob.Name, updateStream io.Reader) error {
+func (ds *DS) updateDynamicLink(ctx context.Context, name *blob.Name, updateStream io.Reader) error {
 	ws, err := ds.s.OpenWriteStream(ctx, name)
 	if err != nil {
 		return err

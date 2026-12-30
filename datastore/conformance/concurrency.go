@@ -102,7 +102,7 @@ type pausedUpdate struct {
 	done chan struct{}
 }
 
-func startPausedUpdate(t *testing.T, ds datastore.DS, b testvectors.DatastoreBlob) *pausedUpdate {
+func startPausedUpdate(t *testing.T, ds *datastore.DS, b testvectors.DatastoreBlob) *pausedUpdate {
 	t.Helper()
 	u := &pausedUpdate{
 		r:    newPausedReader(b.Data, len(b.Data)/2),

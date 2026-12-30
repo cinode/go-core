@@ -64,7 +64,7 @@ func RunStorageBackendTests(t *testing.T, newStorage StorageBackendFactory) {
 			tc.fn(t, newStorage(t))
 		})
 	}
-	newDS := func(t *testing.T) datastore.DS { return datastore.New(newStorage(t)) }
+	newDS := func(t *testing.T) *datastore.DS { return datastore.New(newStorage(t)) }
 	for _, tc := range concurrencyTests {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.fn(t, newDS)

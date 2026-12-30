@@ -30,7 +30,7 @@ import (
 )
 
 func TestInMemoryDatastore(t *testing.T) {
-	conformance.RunDatastoreTests(t, func(t *testing.T) datastore.DS {
+	conformance.RunDatastoreTests(t, func(t *testing.T) *datastore.DS {
 		return datastore.InMemory()
 	})
 }
@@ -42,7 +42,7 @@ func TestInMemoryStorageBackend(t *testing.T) {
 }
 
 func TestDatastoreOverMemoryBackend(t *testing.T) {
-	conformance.RunDatastoreTests(t, func(t *testing.T) datastore.DS {
+	conformance.RunDatastoreTests(t, func(t *testing.T) *datastore.DS {
 		return datastore.New(datastore.NewMemoryStorageBackend())
 	})
 }
@@ -127,7 +127,7 @@ func TestUnlockedStorageBackend(t *testing.T) {
 }
 
 func TestDatastoreOverUnlockedBackend(t *testing.T) {
-	conformance.RunDatastoreTests(t, func(t *testing.T) datastore.DS {
+	conformance.RunDatastoreTests(t, func(t *testing.T) *datastore.DS {
 		return datastore.New(newUnlockedMemory())
 	})
 }

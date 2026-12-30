@@ -25,7 +25,7 @@ import (
 	"github.com/cinode/go-core/blobtypes/static"
 )
 
-func (ds *datastore) openStatic(ctx context.Context, name *blob.Name) (io.ReadCloser, error) {
+func (ds *DS) openStatic(ctx context.Context, name *blob.Name) (io.ReadCloser, error) {
 	rc, err := ds.s.OpenReadStream(ctx, name)
 	if err != nil {
 		return nil, err
@@ -40,7 +40,7 @@ func (ds *datastore) openStatic(ctx context.Context, name *blob.Name) (io.ReadCl
 	}, nil
 }
 
-func (ds *datastore) updateStatic(ctx context.Context, name *blob.Name, updateStream io.Reader) error {
+func (ds *DS) updateStatic(ctx context.Context, name *blob.Name, updateStream io.Reader) error {
 	ws, err := ds.s.OpenWriteStream(ctx, name)
 	if err != nil {
 		return err

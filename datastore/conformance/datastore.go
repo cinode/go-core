@@ -56,10 +56,10 @@ func mustName(h []byte, t blob.Type) *blob.Name {
 }
 
 // DatastoreFactory creates a new, empty datastore for a single test
-type DatastoreFactory func(t *testing.T) datastore.DS
+type DatastoreFactory func(t *testing.T) *datastore.DS
 
 type dsTest struct {
-	fn   func(t *testing.T, ds datastore.DS)
+	fn   func(t *testing.T, ds *datastore.DS)
 	name string
 }
 
@@ -96,14 +96,14 @@ func RunDatastoreTests(t *testing.T, newDS DatastoreFactory) {
 	}
 }
 
-func update(t *testing.T, ds datastore.DS, b testvectors.DatastoreBlob) {
+func update(t *testing.T, ds *datastore.DS, b testvectors.DatastoreBlob) {
 	t.Helper()
 	err := ds.Update(t.Context(), b.Name, bytes.NewReader(b.Data))
 	require.NoError(t, err)
 }
 
 // readBlob reads the whole content of a blob, safe to use from any goroutine
-func readBlob(ctx context.Context, ds datastore.DS, name *blob.Name) ([]byte, error) {
+func readBlob(ctx context.Context, ds *datastore.DS, name *blob.Name) ([]byte, error) {
 	r, err := ds.Open(ctx, name)
 	if err != nil {
 		return nil, err
@@ -112,21 +112,21 @@ func readBlob(ctx context.Context, ds datastore.DS, name *blob.Name) ([]byte, er
 	return data, errors.Join(err, r.Close())
 }
 
-func readAll(t *testing.T, ds datastore.DS, name *blob.Name) []byte {
+func readAll(t *testing.T, ds *datastore.DS, name *blob.Name) []byte {
 	t.Helper()
 	data, err := readBlob(t.Context(), ds, name)
 	require.NoError(t, err)
 	return data
 }
 
-func exists(t *testing.T, ds datastore.DS, name *blob.Name) bool {
+func exists(t *testing.T, ds *datastore.DS, name *blob.Name) bool {
 	t.Helper()
 	exists, err := ds.Exists(t.Context(), name)
 	require.NoError(t, err)
 	return exists
 }
 
-func testOpenNonExisting(t *testing.T, ds datastore.DS) {
+func testOpenNonExisting(t *testing.T, ds *datastore.DS) {
 	for _, name := range emptyBlobNamesOfAllTypes {
 		t.Run(blobtypes.ToName(name.Type()), func(t *testing.T) {
 			r, err := ds.Open(t.Context(), name)
@@ -136,7 +136,7 @@ func testOpenNonExisting(t *testing.T, ds datastore.DS) {
 	}
 }
 
-func testOpenInvalidBlobType(t *testing.T, ds datastore.DS) {
+func testOpenInvalidBlobType(t *testing.T, ds *datastore.DS) {
 	bn := mustName(sha256.New().Sum(nil), blob.NewType(0xFF))
 
 	r, err := ds.Open(t.Context(), bn)
@@ -147,7 +147,7 @@ func testOpenInvalidBlobType(t *testing.T, ds datastore.DS) {
 	require.ErrorIs(t, err, blobtypes.ErrUnknownBlobType)
 }
 
-func testBlobValidationFailed(t *testing.T, ds datastore.DS) {
+func testBlobValidationFailed(t *testing.T, ds *datastore.DS) {
 	for _, name := range emptyBlobNamesOfAllTypes {
 		t.Run(blobtypes.ToName(name.Type()), func(t *testing.T) {
 			err := ds.Update(t.Context(), name, bytes.NewReader([]byte("test")))
@@ -157,7 +157,7 @@ func testBlobValidationFailed(t *testing.T, ds datastore.DS) {
 	}
 }
 
-func testSaveSuccessful(t *testing.T, ds datastore.DS) {
+func testSaveSuccessful(t *testing.T, ds *datastore.DS) {
 	for _, b := range testvectors.DatastoreBlobs {
 		t.Run(b.Name.String(), func(t *testing.T) {
 			require.False(t, exists(t, ds, b.Name))
@@ -201,7 +201,7 @@ func (f *failingReader) Read(b []byte) (int, error) {
 	return n, nil
 }
 
-func testErrorWhileUpdating(t *testing.T, ds datastore.DS) {
+func testErrorWhileUpdating(t *testing.T, ds *datastore.DS) {
 	for _, b := range testvectors.DatastoreBlobs {
 		t.Run(b.Name.String(), func(t *testing.T) {
 			errRet := errors.New("test error")
@@ -212,7 +212,7 @@ func testErrorWhileUpdating(t *testing.T, ds datastore.DS) {
 	}
 }
 
-func testErrorWhileOverwriting(t *testing.T, ds datastore.DS) {
+func testErrorWhileOverwriting(t *testing.T, ds *datastore.DS) {
 	for _, b := range testvectors.DatastoreBlobs {
 		t.Run(b.Name.String(), func(t *testing.T) {
 			update(t, ds, b)
@@ -236,7 +236,7 @@ func testErrorWhileOverwriting(t *testing.T, ds datastore.DS) {
 	}
 }
 
-func testDeleteNonExisting(t *testing.T, ds datastore.DS) {
+func testDeleteNonExisting(t *testing.T, ds *datastore.DS) {
 	b := testvectors.DatastoreBlobs[0]
 	update(t, ds, b)
 
@@ -246,7 +246,7 @@ func testDeleteNonExisting(t *testing.T, ds datastore.DS) {
 	require.True(t, exists(t, ds, b.Name))
 }
 
-func testDeleteExisting(t *testing.T, ds datastore.DS) {
+func testDeleteExisting(t *testing.T, ds *datastore.DS) {
 	b := testvectors.DatastoreBlobs[0]
 	update(t, ds, b)
 	require.True(t, exists(t, ds, b.Name))
@@ -268,11 +268,11 @@ func testDeleteExisting(t *testing.T, ds datastore.DS) {
 	require.Equal(t, b.Data, readAll(t, ds, b.Name))
 }
 
-func testKind(t *testing.T, ds datastore.DS) {
+func testKind(t *testing.T, ds *datastore.DS) {
 	require.NotEmpty(t, ds.Kind())
 }
 
-func testAddress(t *testing.T, ds datastore.DS) {
+func testAddress(t *testing.T, ds *datastore.DS) {
 	requireValidAddress(t, ds.Address())
 }
 
@@ -285,7 +285,7 @@ func requireValidAddress(t *testing.T, address string) {
 	require.Regexp(t, addressFormat, address)
 }
 
-func testSimultaneousReads(t *testing.T, ds datastore.DS) {
+func testSimultaneousReads(t *testing.T, ds *datastore.DS) {
 	const threadCnt = 10
 	const readCnt = 200
 
@@ -320,7 +320,7 @@ func testSimultaneousReads(t *testing.T, ds datastore.DS) {
 	}
 }
 
-func testSimultaneousUpdates(t *testing.T, ds datastore.DS) {
+func testSimultaneousUpdates(t *testing.T, ds *datastore.DS) {
 	const threadCnt = 3
 
 	b := testvectors.DatastoreBlobs[0]
@@ -349,7 +349,7 @@ func testSimultaneousUpdates(t *testing.T, ds datastore.DS) {
 	require.Equal(t, b.Data, readAll(t, ds, b.Name))
 }
 
-func readDynamicLinkData(t *testing.T, ds datastore.DS) []byte {
+func readDynamicLinkData(t *testing.T, ds *datastore.DS) []byte {
 	t.Helper()
 	name := testvectors.DynamicLinkPropagation[0].Name
 
@@ -368,7 +368,7 @@ func readDynamicLinkData(t *testing.T, ds datastore.DS) []byte {
 	return elink
 }
 
-func testDynamicLinkPropagation(t *testing.T, ds datastore.DS) {
+func testDynamicLinkPropagation(t *testing.T, ds *datastore.DS) {
 	data := testvectors.DynamicLinkPropagation
 	for i, step := range []struct{ update, expect int }{
 		{0, 0},
@@ -385,7 +385,7 @@ func testDynamicLinkPropagation(t *testing.T, ds datastore.DS) {
 	}
 }
 
-func testDynamicLinkRejectsInvalidUpdate(t *testing.T, ds datastore.DS) {
+func testDynamicLinkRejectsInvalidUpdate(t *testing.T, ds *datastore.DS) {
 	data := testvectors.DynamicLinkPropagation
 	update(t, ds, data[0])
 

@@ -260,3 +260,29 @@ func TestMemoryFinishedStream(t *testing.T) {
 		})
 	}
 }
+
+func TestNewNilBackendPanics(t *testing.T) {
+	require.Panics(t, func() {
+		New(nil)
+	})
+}
+
+func TestOpenDynamicLink(t *testing.T) {
+	ds := InMemory()
+	dl := testvectors.DynamicLinkPropagation[0]
+
+	_, _, err := ds.OpenDynamicLink(t.Context(), emptyBlobNameStatic)
+	require.ErrorIs(t, err, blobtypes.ErrUnknownBlobType)
+
+	_, _, err = ds.OpenDynamicLink(t.Context(), dl.Name)
+	require.ErrorIs(t, err, ErrNotFound)
+
+	require.NoError(t, ds.Update(t.Context(), dl.Name, bytes.NewReader(dl.Data)))
+
+	pr, closer, err := ds.OpenDynamicLink(t.Context(), dl.Name)
+	require.NoError(t, err)
+	data, err := io.ReadAll(pr.GetPublicDataReader())
+	require.NoError(t, err)
+	require.NoError(t, closer.Close())
+	require.Equal(t, dl.Data, data)
+}

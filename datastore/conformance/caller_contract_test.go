@@ -119,10 +119,10 @@ func newContractCheckingBackend(t *testing.T, st datastore.StorageBackend) *cont
 }
 
 func TestDatastoreFollowsWriteStreamContract(t *testing.T) {
-	conformance.RunDatastoreTests(t, func(t *testing.T) datastore.DS {
+	conformance.RunDatastoreTests(t, func(t *testing.T) *datastore.DS {
 		return datastore.New(newContractCheckingBackend(t, datastore.NewMemoryStorageBackend()))
 	})
-	conformance.RunDatastoreTests(t, func(t *testing.T) datastore.DS {
+	conformance.RunDatastoreTests(t, func(t *testing.T) *datastore.DS {
 		return datastore.New(newContractCheckingBackend(t, newUnlockedMemory()))
 	})
 }
