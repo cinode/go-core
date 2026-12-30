@@ -64,7 +64,7 @@ var allowedProduction = map[string]bool{
 
 // Directories with test helpers that are allowed to use the testing package
 var testHelperDirs = []string{
-	"datastore/conformance/",
+	"public/datastore/conformance/",
 	"internal/picotestify/",
 }
 
@@ -142,6 +142,7 @@ func TestDependencyPolicy(t *testing.T) {
 
 	fset := token.NewFileSet()
 	checkedProduction, checkedTests := 0, 0
+	moduleImports := map[string][]string{}
 	err := fs.WalkDir(moduleFiles, ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -170,6 +171,16 @@ func TestDependencyPolicy(t *testing.T) {
 				return err
 			}
 			checkImport(t, name, p)
+			dir := "."
+			if idx := strings.LastIndex(name, "/"); idx != -1 {
+				dir = name[:idx]
+			}
+			shared := dir == "shared" || strings.HasPrefix(dir, "shared/")
+			// Tests are not imported by other packages, but shared tests themselves
+			// must respect the same isolation rule.
+			if (shared || !strings.HasSuffix(name, "_test.go")) && strings.HasPrefix(p, modulePath+"/") {
+				moduleImports[dir] = append(moduleImports[dir], strings.TrimPrefix(p, modulePath+"/"))
+			}
 		}
 
 		if strings.HasSuffix(name, "_test.go") {
@@ -182,6 +193,8 @@ func TestDependencyPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	checkSharedIsolation(t, moduleImports)
 
 	t.Logf("checked %d production and %d test files", checkedProduction, checkedTests)
 	if checkedProduction < 30 || checkedTests < 15 {
@@ -198,5 +211,35 @@ func TestNestedModulesNotEmbedded(t *testing.T) {
 	}
 	if _, err := fs.Stat(moduleFiles, "testvectors/data"); err != nil {
 		t.Fatal("testvectors/data should be embedded")
+	}
+}
+
+// checkSharedIsolation ensures shared packages (including their tests) never
+// depend on the public, private, or publisher layers, directly or through
+// other packages. Every layer may import shared packages.
+func checkSharedIsolation(t *testing.T, imports map[string][]string) {
+	var stack []string
+	for pkg := range imports {
+		if pkg == "shared" || strings.HasPrefix(pkg, "shared/") {
+			stack = append(stack, pkg)
+		}
+	}
+	visited := map[string]bool{}
+	for len(stack) > 0 {
+		pkg := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if visited[pkg] {
+			continue
+		}
+		visited[pkg] = true
+		for _, dep := range imports[pkg] {
+			top, _, _ := strings.Cut(dep, "/")
+			switch top {
+			case "public", "private", "publisher":
+				t.Errorf("shared packages must not import public, private, or publisher: %q imports %q", pkg, dep)
+			default:
+				stack = append(stack, dep)
+			}
+		}
 	}
 }

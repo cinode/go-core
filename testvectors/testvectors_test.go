@@ -23,10 +23,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cinode/go-core/blobtypes"
-	"github.com/cinode/go-core/blobtypes/dynamiclink"
-	"github.com/cinode/go-core/blobtypes/static"
 	"github.com/cinode/go-core/internal/picotestify/require"
+	"github.com/cinode/go-core/public/blobtypes"
+	"github.com/cinode/go-core/public/blobtypes/dynamicpublic"
+	"github.com/cinode/go-core/public/blobtypes/staticpublic"
 	"github.com/cinode/go-core/testvectors"
 )
 
@@ -69,14 +69,14 @@ func TestDatastoreBlobs(t *testing.T) {
 		t.Run(b.Name.String(), func(t *testing.T) {
 			switch b.Name.Type() {
 			case blobtypes.Static:
-				require.NoError(t, static.Validate(b.Name, b.Data))
+				require.NoError(t, staticpublic.Validate(b.Name, b.Data))
 				require.Equal(t, b.Data, b.Expected)
-			case blobtypes.DynamicLink:
-				pr, err := dynamiclink.FromPublicData(b.Name, bytes.NewReader(b.Data))
+			case blobtypes.Dynamic:
+				pr, err := dynamicpublic.FromPublicData(b.Name, bytes.NewReader(b.Data))
 				require.NoError(t, err)
-				elink, err := io.ReadAll(pr.GetEncryptedLinkReader())
+				eblob, err := io.ReadAll(pr.GetEncryptedBlobDataReader())
 				require.NoError(t, err)
-				require.Equal(t, b.Expected, elink)
+				require.Equal(t, b.Expected, eblob)
 			default:
 				t.Fatalf("unexpected blob type %v", b.Name.Type())
 			}
@@ -84,11 +84,11 @@ func TestDatastoreBlobs(t *testing.T) {
 	}
 }
 
-func TestDynamicLinkPropagation(t *testing.T) {
-	var prev *dynamiclink.PublicReader
-	for _, b := range testvectors.DynamicLinkPropagation {
-		require.True(t, b.Name.Equal(testvectors.DynamicLinkPropagation[0].Name))
-		pr, err := dynamiclink.FromPublicData(b.Name, bytes.NewReader(b.Data))
+func TestDynamicPropagation(t *testing.T) {
+	var prev *dynamicpublic.PublicReader
+	for _, b := range testvectors.DynamicPropagation {
+		require.True(t, b.Name.Equal(testvectors.DynamicPropagation[0].Name))
+		pr, err := dynamicpublic.FromPublicData(b.Name, bytes.NewReader(b.Data))
 		require.NoError(t, err)
 		if prev != nil {
 			require.True(t, pr.GreaterThan(prev))

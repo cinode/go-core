@@ -27,8 +27,8 @@ import (
 	"path/filepath"
 	"text/template"
 
-	"github.com/cinode/go-core/base58"
 	"github.com/cinode/go-core/internal/cutl"
+	"github.com/cinode/go-core/shared/base58"
 )
 
 type blobData struct {
@@ -55,7 +55,7 @@ func staticBlob(data string) blobData {
 	}
 }
 
-func dynamicLinkBlob(data string, version uint64, seed int) blobData {
+func dynamic(data string, version uint64, seed int) blobData {
 	baseSeed := []byte{
 		byte((seed >> 8) & 0xff), byte(seed & 0xff),
 		// That's some random byte sequence, fixed here to ensure we're regenerating the same dataset
@@ -72,24 +72,24 @@ func dynamicLinkBlob(data string, version uint64, seed int) blobData {
 	// ed25519 seed followed by the nonce
 	privKey := ed25519.NewKeyFromSeed(pseudoRandBuffer[:ed25519.SeedSize])
 	nonce := binary.BigEndian.Uint64(pseudoRandBuffer[ed25519.SeedSize:])
-	linkData := []byte(data)
+	content := []byte(data)
 
-	link, name, _, _ := genAll(gp{
+	dataset, name, _, _ := genAll(gp{
 		privKey:        &privKey,
 		nonce:          &nonce,
 		contentVersion: &version,
-		linkData:       &linkData,
+		blobData:       &content,
 	})
 
-	// Encrypted link data follows the header:
+	// Encrypted blob data follows the header:
 	// reserved(1) + pubKey(32) + nonce(8) + signature(64) + version(8) + ivLen(1) + iv
 	const ivLenOffset = 1 + ed25519.PublicKeySize + 8 + ed25519.SignatureSize + 8
-	elink := link[ivLenOffset+1+int(link[ivLenOffset]):]
+	eblob := dataset[ivLenOffset+1+int(dataset[ivLenOffset]):]
 
 	return blobData{
 		Name:     base58.Encode(name),
-		Data:     base58.Encode(link),
-		Expected: base58.Encode(elink),
+		Data:     base58.Encode(dataset),
+		Expected: base58.Encode(eblob),
 	}
 }
 
@@ -105,14 +105,14 @@ func generateDatastoreBlobsCode() []byte {
 			staticBlob("Test"),
 			staticBlob("Test1"),
 			staticBlob(""),
-			dynamicLinkBlob("Test", 0, 0),
-			dynamicLinkBlob("Test1", 1, 1),
-			dynamicLinkBlob("", 2, 2),
+			dynamic("Test", 0, 0),
+			dynamic("Test1", 1, 1),
+			dynamic("", 2, 2),
 		},
-		"DynamicLinkPropagationData": []blobData{
-			dynamicLinkBlob("Test1", 10000, 999),
-			dynamicLinkBlob("Test2", 20000, 999),
-			dynamicLinkBlob("Test3", 20000, 999),
+		"DynamicPropagationData": []blobData{
+			dynamic("Test1", 10000, 999),
+			dynamic("Test2", 20000, 999),
+			dynamic("Test3", 20000, 999),
 		},
 	})
 	cutl.PanicIfError(err)

@@ -18,13 +18,13 @@ storage.
 
 | Package | Content |
 |---|---|
-| `blob` | Blob identities: `Name` (scrambled type byte + hash, base58 for humans), `Type`, and opaque `Key`, `IV`, `AuthInfo` containers |
-| `base58` | Base58 encoding |
-| `blobtypes` | Registry of blob types and shared validation errors |
-| `blobtypes/static` | Static blobs: name derived from the content hash, validation |
-| `blobtypes/dynamiclink` | Dynamic links (public layer): dataset format, ed25519 signatures, validation, deterministic forward-progress ordering |
-| `datastore` | Generic `DS` and `StorageBackend` interfaces, a datastore validating every blob on top of any `StorageBackend`, and an in-memory backend |
-| `datastore/conformance` | Conformance suites every `DS` / `StorageBackend` implementation must pass |
+| `public/blob` | Blob identities: `Name` (scrambled type byte + hash, base58 for humans), `Type` |
+| `shared/base58` | Base58 encoding (shared by all layers) |
+| `public/blobtypes` | Registry of blob types and shared validation errors |
+| `public/blobtypes/staticpublic` | Static blobs (public layer): name derived from the content hash, validation |
+| `public/blobtypes/dynamicpublic` | Dynamic blobs (public layer): dataset format, ed25519 signatures, validation, deterministic forward-progress ordering |
+| `public/datastore` | Concrete `DS` validating every blob on top of a `StorageBackend`, and an in-memory backend |
+| `public/datastore/conformance` | Conformance suites for `DS` and `StorageBackend` implementations |
 | `testvectors` | Language-independent JSON test vectors and datastore test blobs |
 
 ## Test vectors

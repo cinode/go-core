@@ -56,7 +56,7 @@ type gp struct {
 	signatureContentVersion    func(uint64) uint64
 	signatureIVLen             func(byte) byte
 	signatureIV                func([]byte) []byte
-	signatureEncryptedLinkData func([]byte) []byte
+	signatureEncryptedBlobData func([]byte) []byte
 	signaturePostProcess       func([]byte) []byte
 
 	keyGenSignatureDataPrefix *byte
@@ -69,7 +69,7 @@ type gp struct {
 	keyType  *byte
 	keyBytes func([]byte) []byte
 
-	linkDataPrefix *byte
+	blobDataPrefix *byte
 
 	keyValidationBlockSignatureDataPrefix *byte
 	keyValidationBlockSignatureBlobName   func([]byte) []byte
@@ -82,12 +82,12 @@ type gp struct {
 	ivGenBlobNameLength func(byte) byte
 	ivGenBlobName       func([]byte) []byte
 	ivGenContentVersion func(ver uint64) uint64
-	ivGenLinkData       func([]byte) []byte
+	ivGenBlobData       func([]byte) []byte
 	ivCorrupt           func([]byte) []byte
 
 	unencryptedDataBuffCorruption func([]byte) []byte
 
-	linkData *[]byte
+	blobData *[]byte
 
 	truncateAt int
 }
@@ -116,7 +116,7 @@ func defF[T any](b *func(T) T) {
 	}
 }
 
-func genAll(gp gp) (link, blobName, key, decrypted []byte) {
+func genAll(gp gp) (dataset, blobName, key, decrypted []byte) {
 	// Set default parameters
 	def(&gp.reservedByte, 0)
 	def(&gp.privKey, ed25519.NewKeyFromSeed(seed1[:ed25519.SeedSize]))
@@ -127,33 +127,33 @@ func genAll(gp gp) (link, blobName, key, decrypted []byte) {
 	defF(&gp.signatureContentVersion)
 	defF(&gp.signatureIVLen)
 	defF(&gp.signatureIV)
-	defF(&gp.signatureEncryptedLinkData)
+	defF(&gp.signatureEncryptedBlobData)
 	defF(&gp.signaturePostProcess)
 	def(&gp.keyGenSignatureDataPrefix, 0x01)
 	defF(&gp.keyGenSignatureBlobName)
 	defF(&gp.keyGenSignature)
 	def(&gp.keyGenHashPrefix, 0x01)        // Hasher for key
 	def(&gp.keyGenHashEncryptionAlg, 0x00) // Hasher for chacha20
-	def(&gp.keyGenHashBlobType, 0x02)      // Dynamic link blob type
+	def(&gp.keyGenHashBlobType, 0x02)      // Dynamic type
 	def(&gp.keyType, 0x00)                 // chacha20 key type
 	defF(&gp.keyBytes)
-	def(&gp.linkDataPrefix, 0x00)
+	def(&gp.blobDataPrefix, 0x00)
 	def(&gp.keyValidationBlockSignatureDataPrefix, 0x01)
 	defF(&gp.keyValidationBlockSignatureBlobName)
 	defF(&gp.keyValidationSignature)
 	defF(&gp.keyValidationBlockLength)
 	def(&gp.ivGenHashPrefix, 0x02)    // Hasher for iv
 	def(&gp.ivGenEncryptionAlg, 0x00) // Hasher for chacha20
-	def(&gp.ivGenBlobType, 0x02)      // Dynamic link blob type
+	def(&gp.ivGenBlobType, 0x02)      // Dynamic type
 	defF(&gp.ivGenBlobNameLength)
 	defF(&gp.ivGenBlobName)
 	defF(&gp.ivGenContentVersion)
-	defF(&gp.ivGenLinkData)
+	defF(&gp.ivGenBlobData)
 	defF(&gp.ivCorrupt)
 	defF(&gp.unencryptedDataBuffCorruption)
-	def(&gp.linkData, seed4[:])
+	def(&gp.blobData, seed4[:])
 
-	// Start link data creation - it begins with unchanging link data
+	// Start blob data creation - it begins with unchanging blob data
 	buff := []byte{}
 	buff = append(buff, *gp.reservedByte)
 	buff = append(buff, gp.privKey.Public().(ed25519.PublicKey)...)
@@ -194,14 +194,14 @@ func genAll(gp gp) (link, blobName, key, decrypted []byte) {
 
 	unencryptedDataBuff := append(
 		[]byte{
-			*gp.linkDataPrefix,
+			*gp.blobDataPrefix,
 			gp.keyValidationBlockLength(
 				byte(len(keyValidationBlock)),
 			),
 		},
 		keyValidationBlock...,
 	)
-	unencryptedDataBuff = append(unencryptedDataBuff, *gp.linkData...)
+	unencryptedDataBuff = append(unencryptedDataBuff, *gp.blobData...)
 
 	ivGenHasher := sha256.New()
 	ivGenHasher.Write([]byte{
@@ -215,21 +215,21 @@ func genAll(gp gp) (link, blobName, key, decrypted []byte) {
 	var verBuff [8]byte
 	binary.BigEndian.PutUint64(verBuff[:], gp.ivGenContentVersion(*gp.contentVersion))
 	ivGenHasher.Write(verBuff[:])
-	ivGenHasher.Write(gp.ivGenLinkData(unencryptedDataBuff))
+	ivGenHasher.Write(gp.ivGenBlobData(unencryptedDataBuff))
 
 	iv := gp.ivCorrupt(ivGenHasher.Sum(nil)[:chacha20.NonceSizeX])
 
 	ccc, err := chacha20.NewUnauthenticatedCipher(key[1:], iv)
 	cutl.PanicIfError(err)
 
-	encryptedLinkDataBuff := bytes.NewBuffer(nil)
+	encryptedBlobDataBuff := bytes.NewBuffer(nil)
 	_, err = cipher.StreamWriter{
 		S: ccc,
-		W: encryptedLinkDataBuff,
+		W: encryptedBlobDataBuff,
 	}.Write(gp.unencryptedDataBuffCorruption(unencryptedDataBuff))
 	cutl.PanicIfError(err)
 
-	encryptedLinkData := encryptedLinkDataBuff.Bytes()
+	encryptedBlobData := encryptedBlobDataBuff.Bytes()
 
 	toSignHasher := sha256.New()
 	toSignHasher.Write([]byte{*gp.signatureHashPrefix})
@@ -240,30 +240,30 @@ func genAll(gp gp) (link, blobName, key, decrypted []byte) {
 	toSignHasher.Write(verBuff[:])
 	toSignHasher.Write([]byte{gp.signatureIVLen(byte(len(iv)))})
 	toSignHasher.Write(gp.signatureIV(iv))
-	toSignHasher.Write(gp.signatureEncryptedLinkData(encryptedLinkData))
+	toSignHasher.Write(gp.signatureEncryptedBlobData(encryptedBlobData))
 
 	signature := ed25519.Sign(*gp.privKey, toSignHasher.Sum(nil))
 	signature = gp.signaturePostProcess(signature)
 
-	// Add changing data to the link buffer
+	// Add changing data to the blob buffer
 	buff = append(buff, signature...)
 	buff = append(buff, 0, 0, 0, 0, 0, 0, 0, 0)
 	binary.BigEndian.PutUint64(buff[len(buff)-8:], *gp.contentVersion)
 	buff = append(buff, byte(len(iv)))
 	buff = append(buff, iv...)
-	buff = append(buff, encryptedLinkData...)
+	buff = append(buff, encryptedBlobData...)
 
 	if gp.truncateAt > 0 {
 		buff = buff[:gp.truncateAt]
 	}
 
-	return buff, blobName, key, *gp.linkData
+	return buff, blobName, key, *gp.blobData
 }
 
-func genLink(gp gp) []byte {
-	//nolint:dogsled // helper function to get only a link
-	link, _, _, _ := genAll(gp)
-	return link
+func genBlob(gp gp) []byte {
+	//nolint:dogsled // helper function to get only a dataset
+	dataset, _, _, _ := genAll(gp)
+	return dataset
 }
 
 func blobName(gp gp) []byte {
@@ -294,7 +294,7 @@ var (
 	privKey2 = ed25519.NewKeyFromSeed(seed3[:ed25519.SeedSize])
 )
 
-func writeLinkData(tc TestCase) {
+func writeBlobData(tc TestCase) {
 	fName := filepath.Join(outDir, "data", filepath.FromSlash(tc.Name)+".json")
 	err := os.MkdirAll(filepath.Dir(fName), 0o777)
 	cutl.PanicIfError(err)
@@ -326,22 +326,22 @@ func writeLinkData(tc TestCase) {
 	cutl.PanicIfError(err)
 }
 
-func generateJSONTestVectorsForDynamicLinks() {
-	// Completely valid links
+func generateJSONTestVectorsForDynamic() {
+	// Completely valid blobs
 	for i := range 10 {
-		linkData := []byte(fmt.Sprintf("Link data %02d", i))
+		blobData := []byte(fmt.Sprintf("Link data %02d", i))
 		params := gp{
-			linkData: &linkData,
+			blobData: &blobData,
 		}
 		if i == 0 {
 			// Have the first blob with default dataset
-			params.linkData = nil
+			params.blobData = nil
 		}
-		writeLinkData(TestCase{
+		writeBlobData(TestCase{
 			Description:      fmt.Sprintf("Correct link - %02d", i),
 			Name:             fmt.Sprintf("dynamic/correct/%03d_correct_link", i),
 			WhenAdded:        "2023-01-20",
-			UpdateDataset:    genLink(params),
+			UpdateDataset:    genBlob(params),
 			BlobName:         blobName(params),
 			EncryptionKey:    key(params),
 			DecryptedDataset: decrypted(params),
@@ -353,7 +353,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 	// Incorrect blobs on the public layer, those must be rejected by any validating node
 	// automatically, any failure to reject those can be exploited
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Empty dataset is an invalid blob.
 		`,
@@ -366,7 +366,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "data truncated while reading reserved byte",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			The first byte in the dataset is reserved for future protocol
 			modifications without breaking backwards compatibility.
@@ -376,7 +376,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid reserved byte",
 		Name:        "dynamic/attacks/public/002_reserved_byte",
 		WhenAdded:   "2023-01-20",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			reservedByte: new(byte(0xFF)),
 		}),
 		BlobName:        blobName(gp{}),
@@ -384,11 +384,11 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "invalid value of the reserved byte",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Description: "Truncated public key",
 		Name:        "dynamic/attacks/public/003_pubkey_truncated",
 		WhenAdded:   "2023-01-20",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			truncateAt: 1 + ed25519.PublicKeySize/2,
 		}),
 		BlobName:        blobName(gp{}),
@@ -396,11 +396,11 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "data truncated while reading public key",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Description: "Truncated nonce",
 		Name:        "dynamic/attacks/public/004_nonce_truncated",
 		WhenAdded:   "2023-01-20",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			truncateAt: 1 + ed25519.PublicKeySize + 4,
 		}),
 		BlobName:        blobName(gp{}),
@@ -408,7 +408,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "data truncated while reading nonce",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Blob name is built based on unchanging data in the dynamic link
 			this test blob ensures that the reserved byte value must remain the same
@@ -417,7 +417,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description:   "Blob name mismatch for reserved byte",
 		Name:          "dynamic/attacks/public/005_blob_mismatch_reserved_byte",
 		WhenAdded:     "2023-01-20",
-		UpdateDataset: genLink(gp{}),
+		UpdateDataset: genBlob(gp{}),
 		BlobName: blobName(gp{
 			reservedByte: new(byte(0xFF)),
 		}),
@@ -425,7 +425,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "blob name mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Blob name is built based on unchanging data in the dynamic link
 			this test blob ensures that the public key must remain the same
@@ -434,7 +434,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description:   "Blob name mismatch for key",
 		Name:          "dynamic/attacks/public/006_blob_mismatch_priv_key",
 		WhenAdded:     "2023-01-20",
-		UpdateDataset: genLink(gp{}),
+		UpdateDataset: genBlob(gp{}),
 		BlobName: blobName(gp{
 			privKey: &privKey2,
 		}),
@@ -442,7 +442,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "blob name mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Blob name is built based on unchanging data in the dynamic link
 			this test blob ensures that the link nonce must remain the same
@@ -451,7 +451,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description:   "Blob name mismatch for nonce",
 		Name:          "dynamic/attacks/public/007_blob_mismatch_nonce",
 		WhenAdded:     "2023-01-20",
-		UpdateDataset: genLink(gp{}),
+		UpdateDataset: genBlob(gp{}),
 		BlobName: blobName(gp{
 			nonce: new(uint64(12345)),
 		}),
@@ -459,11 +459,11 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "blob name mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Description: "Truncated signature",
 		Name:        "dynamic/attacks/public/008_truncated_signature",
 		WhenAdded:   "2023-01-20",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			truncateAt: 1 + ed25519.PublicKeySize + 8 + ed25519.SignatureSize/2,
 		}),
 		BlobName:        blobName(gp{}),
@@ -471,11 +471,11 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "data truncated while reading signature",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Description: "Truncated content version",
 		Name:        "dynamic/attacks/public/009_truncated_content_version",
 		WhenAdded:   "2023-01-20",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			truncateAt: 1 + ed25519.PublicKeySize + 8 + ed25519.SignatureSize + 4,
 		}),
 		BlobName:        blobName(gp{}),
@@ -483,11 +483,11 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "data truncated while reading content version",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Description: "Truncated iv",
 		Name:        "dynamic/attacks/public/010_truncated_iv",
 		WhenAdded:   "2023-01-20",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			truncateAt: 1 + ed25519.PublicKeySize + 8 + 8 + ed25519.SignatureSize + chacha20.NonceSizeX/2,
 		}),
 		BlobName:        blobName(gp{}),
@@ -495,7 +495,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "data truncated while reading iv",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Dynamic link signature is protecting both unchanging and changing blob
 			data. Also to enable signatures for different independent data sources,
@@ -508,7 +508,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Signature mismatch - prefix byte",
 		Name:        "dynamic/attacks/public/011_signature_mismatch_prefix",
 		WhenAdded:   "2023-01-20",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			signatureHashPrefix: new(byte(0xFF)),
 		}),
 		BlobName:        blobName(gp{}),
@@ -516,7 +516,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "signature mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Dynamic link signature is protecting both unchanging and changing blob
 			data. The same public/private key pair can be used for different blob names.
@@ -533,7 +533,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Signature mismatch - blob name",
 		Name:        "dynamic/attacks/public/012_signature_mismatch_blob_name",
 		WhenAdded:   "2023-01-20",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			signatureBlobName: func(b []byte) []byte {
 				return blobName(gp{privKey: &privKey2})
 			},
@@ -543,7 +543,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "signature mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Dynamic link signature is protecting both unchanging and changing blob
 			data. To enable forward progress, the link with higher content version
@@ -554,7 +554,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Signature mismatch - content version",
 		Name:        "dynamic/attacks/public/013_signature_mismatch_content_version",
 		WhenAdded:   "2023-01-20",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			signatureContentVersion: func(u uint64) uint64 { return u + 1 },
 		}),
 		BlobName:        blobName(gp{}),
@@ -562,7 +562,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "signature mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Dynamic link signature is protecting both unchanging and changing blob
 			data. Changing data contains the initialization vector (IV) for the
@@ -579,7 +579,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Signature mismatch - iv",
 		Name:        "dynamic/attacks/public/014_signature_mismatch_initialization_vector",
 		WhenAdded:   "2023-01-23",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			signatureIV: func(b []byte) []byte {
 				b[len(b)/2] ^= 0xE0
 				return b
@@ -590,7 +590,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "signature mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Dynamic link signature is protecting both unchanging and changing blob
 			data. Changing data contains the initialization vector (IV) for the
@@ -606,7 +606,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Signature mismatch - iv",
 		Name:        "dynamic/attacks/public/015_signature_mismatch_initialization_vector_length",
 		WhenAdded:   "2023-01-23",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			signatureIVLen: func(b byte) byte { return b + 1 },
 		}),
 		BlobName:        blobName(gp{}),
@@ -614,7 +614,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "signature mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Dynamic link signature is protecting both unchanging and changing blob
 			data. The signature must protect the main encrypted link data.
@@ -625,9 +625,9 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Signature mismatch - encrypted link data",
 		Name:        "dynamic/attacks/public/016_signature_mismatch_encrypted_link_data",
 		WhenAdded:   "2023-01-20",
-		UpdateDataset: genLink(gp{
-			signatureEncryptedLinkData: func(b []byte) []byte {
-				// Modify single bit in the encrypted link data
+		UpdateDataset: genBlob(gp{
+			signatureEncryptedBlobData: func(b []byte) []byte {
+				// Modify single bit in the encrypted blob data
 				b[len(b)/2] ^= 0x40
 				return b
 			},
@@ -637,11 +637,11 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "signature mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Description: "Signature mismatch - corrupted signature bytes",
 		Name:        "dynamic/attacks/public/017_signature_mismatch_signature_bytes",
 		WhenAdded:   "2023-01-20",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			signaturePostProcess: func(b []byte) []byte {
 				// Change single bit in the middle of the signature
 				b[len(b)/2] ^= 0x80
@@ -660,10 +660,10 @@ func generateJSONTestVectorsForDynamicLinks() {
 	// If validation fails at the private level, this means that the creator of the data
 	// is compromised. This could happen for various reasons:
 	//  * Creator uses incorrect software producing invalid blogs
-	//  * Creator was hacked and someone is disrupting the link creation process
+	//  * Creator was hacked and someone is disrupting the blob creation process
 	//  * Creator is a bad actor and tries to disrupt other participants in some way
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Data link encryption key is deterministically calculated from link's configuration.
 			It must be calculate based on unchanging link dataset and private key.
@@ -679,7 +679,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid encryption key - keygen signature data prefix",
 		Name:        "dynamic/attacks/private/001_keygen_signature_prefix",
 		WhenAdded:   "2023-01-20",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			keyValidationBlockSignatureDataPrefix: new(byte(0x77)),
 		}),
 		BlobName:        blobName(gp{}),
@@ -688,7 +688,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "invalid key validation block signature",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Data link encryption key is deterministically calculated from link's configuration.
 			It must be calculate based on unchanging link dataset and private key.
@@ -699,7 +699,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid encryption key - keygen signature blob name",
 		Name:        "dynamic/attacks/private/002_keygen_signature_blob_name",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			keyValidationBlockSignatureBlobName: func(b []byte) []byte {
 				b[len(b)/2] ^= 0x20
 				return b
@@ -711,7 +711,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "invalid key validation block signature",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Data link encryption key is deterministically calculated from link's configuration.
 			It must be calculate based on unchanging link dataset and private key.
@@ -722,7 +722,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid encryption key - keygen signature corruption",
 		Name:        "dynamic/attacks/private/003_keygen_signature_corruption",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			keyValidationBlockSignatureBlobName: func(b []byte) []byte {
 				b[len(b)/2] ^= 0x20
 				return b
@@ -734,7 +734,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "invalid key validation block signature",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Data link encryption key is calculated by using a hash function.
 			To avoid potential security issue where the same hash function with
@@ -747,7 +747,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid encryption key - keygen hash prefix",
 		Name:        "dynamic/attacks/private/004_keygen_hash_prefix",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			keyGenHashPrefix: new(byte(0xFE)),
 		}),
 		BlobName: blobName(gp{}),
@@ -758,7 +758,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "key mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Data link encryption key is calculated by using a hash function.
 			To avoid potential security issue where the same hash function with
@@ -771,7 +771,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid encryption key - keygen hash encryption alg",
 		Name:        "dynamic/attacks/private/005_keygen_hash_encryption_alg",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			keyGenHashEncryptionAlg: new(byte(0xFD)),
 		}),
 		BlobName: blobName(gp{}),
@@ -782,7 +782,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "key mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Data link encryption key is calculated by using a hash function.
 			To avoid potential security issue where the same hash function with
@@ -795,7 +795,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid encryption key - keygen hash blob type",
 		Name:        "dynamic/attacks/private/006_keygen_hash_blob_type",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			keyGenHashBlobType: new(byte(0xFC)),
 		}),
 		BlobName: blobName(gp{}),
@@ -806,7 +806,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "key mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Encryption key contains encryption algorithm type information encoded before
 			key bytes. This test ensures that invalid encryption algorithm is rejected.
@@ -814,7 +814,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid encryption key - keygen type",
 		Name:        "dynamic/attacks/private/007_key_type",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			keyType: new(byte(0xFB)),
 		}),
 		BlobName: blobName(gp{}),
@@ -825,7 +825,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "wrong key type",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Encryption key contains encryption algorithm type information encoded before
 			key bytes. This test ensures that invalid encryption algorithm is rejected.
@@ -833,7 +833,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid encryption key - keygen corruption",
 		Name:        "dynamic/attacks/private/008_key_corruption",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			keyBytes: func(b []byte) []byte {
 				b[len(b)/2] ^= 0x10
 				return b
@@ -847,7 +847,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "invalid value of the internal reserved byte",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			For client validation purposes, unencrypted data contains key validation block
 			next to the link information itself. That data contains prefix so that it can be
@@ -858,8 +858,8 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid link data - prefix",
 		Name:        "dynamic/attacks/private/009_link_data_prefix",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
-			linkDataPrefix: new(byte(0xFA)),
+		UpdateDataset: genBlob(gp{
+			blobDataPrefix: new(byte(0xFA)),
 		}),
 		BlobName:        blobName(gp{}),
 		EncryptionKey:   key(gp{}),
@@ -867,7 +867,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "invalid value of the internal reserved byte",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			For client validation purposes, unencrypted data contains key validation block
 			next to the link information itself. That validation block contains the signature
@@ -879,7 +879,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid key validation block - signature",
 		Name:        "dynamic/attacks/private/010_key_validation_block_signature",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			keyValidationSignature: func(b []byte) []byte {
 				b[len(b)/2] ^= 0x08
 				return b
@@ -891,7 +891,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "invalid key validation block signature",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			For client validation purposes, unencrypted data contains key validation block
 			next to the link information itself. The data is length prefixed and must be of
@@ -903,7 +903,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid key validation block - length smaller",
 		Name:        "dynamic/attacks/private/011_key_validation_block_length_smaller",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			keyValidationBlockLength: func(b byte) byte {
 				return b - 1
 			},
@@ -914,7 +914,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "invalid key validation block signature",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			For client validation purposes, unencrypted data contains key validation block
 			next to the link information itself. The data is length prefixed and must be of
@@ -926,7 +926,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid key validation block - length larger",
 		Name:        "dynamic/attacks/private/012_key_validation_block_length_larger",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			keyValidationBlockLength: func(b byte) byte {
 				return b + 1
 			},
@@ -937,7 +937,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "invalid key validation block signature",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Data link encryption iv is calculated by using a hash function.
 			To avoid potential security issue where the same hash function with
@@ -950,7 +950,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid encryption iv - iv gen hash prefix",
 		Name:        "dynamic/attacks/private/013_iv_has_gen_h_prefix",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			ivGenHashPrefix: new(byte(0xFE)),
 		}),
 		BlobName:        blobName(gp{}),
@@ -959,7 +959,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "iv mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Data link encryption iv is calculated by using a hash function.
 			To avoid potential security issue where the same hash function with
@@ -972,7 +972,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid encryption iv - iv gen hash encryption alg",
 		Name:        "dynamic/attacks/private/014_keygen_hash_encryption_alg",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			ivGenEncryptionAlg: new(byte(0xFD)),
 		}),
 		BlobName:        blobName(gp{}),
@@ -981,7 +981,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "iv mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Data link encryption iv is calculated by using a hash function.
 			To avoid potential security issue where the same hash function with
@@ -994,7 +994,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid encryption iv - iv gen hash blob type",
 		Name:        "dynamic/attacks/private/015_iv_gen_hash_blob_type",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			ivGenBlobType: new(byte(0xFC)),
 		}),
 		BlobName:        blobName(gp{}),
@@ -1003,7 +1003,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "iv mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Data link encryption iv is calculated by using a hash function.
 			The iv value is calculated from both changing and unchanging data.
@@ -1014,7 +1014,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid encryption iv - iv gen hash blob name length",
 		Name:        "dynamic/attacks/private/016_iv_gen_hash_blob_name_length",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			ivGenBlobNameLength: func(b byte) byte { return b + 1 },
 		}),
 		BlobName:        blobName(gp{}),
@@ -1023,7 +1023,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "iv mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Data link encryption iv is calculated by using a hash function.
 			The iv value is calculated from both changing and unchanging data.
@@ -1034,7 +1034,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid encryption iv - iv gen hash blob name",
 		Name:        "dynamic/attacks/private/017_iv_gen_hash_blob_name",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			ivGenBlobName: func(b []byte) []byte {
 				b[len(b)/2] ^= 0x04
 				return b
@@ -1046,7 +1046,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "iv mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Data link encryption iv is calculated by using a hash function.
 			The iv value is calculated from both changing and unchanging data.
@@ -1057,7 +1057,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid encryption iv - iv gen hash content version",
 		Name:        "dynamic/attacks/private/018_iv_gen_hash_content_version",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			ivGenContentVersion: func(ver uint64) uint64 { return ver + 1 },
 		}),
 		BlobName:        blobName(gp{}),
@@ -1066,7 +1066,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "iv mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Data link encryption iv is calculated by using a hash function.
 			The iv value is calculated from both changing and unchanging data.
@@ -1077,8 +1077,8 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid encryption iv - iv gen hash link data",
 		Name:        "dynamic/attacks/private/019_iv_gen_hash_link_data",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
-			ivGenLinkData: func(b []byte) []byte {
+		UpdateDataset: genBlob(gp{
+			ivGenBlobData: func(b []byte) []byte {
 				b[len(b)/2] ^= 0x01
 				return b
 			},
@@ -1089,7 +1089,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "iv mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			Data link encryption iv is calculated by using a hash function.
 			The iv value is calculated from both changing and unchanging data.
@@ -1099,7 +1099,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Invalid encryption iv - corrupted iv",
 		Name:        "dynamic/attacks/private/020_corrupted_iv",
 		WhenAdded:   "2023-01-21",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			ivCorrupt: func(b []byte) []byte {
 				b[len(b)/2] ^= 0x77
 				return b
@@ -1111,7 +1111,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "iv mismatch",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			The link data can be properly encrypted and signed passing
 			public verification. However the internal dataset may be
@@ -1124,7 +1124,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Truncated link data - missing reserved byte",
 		Name:        "dynamic/attacks/private/021_truncated_link_data_reserved_byte",
 		WhenAdded:   "2023-01-24",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			unencryptedDataBuffCorruption: func(b []byte) []byte { return []byte{} },
 		}),
 		BlobName:        blobName(gp{}),
@@ -1133,7 +1133,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "data truncated while reading internal reserved byte",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			The link data can be properly encrypted and signed passing
 			public verification. However the internal dataset may be
@@ -1145,7 +1145,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Truncated link data - missing key validation block length",
 		Name:        "dynamic/attacks/private/022_truncated_link_data_key_validation_block_length",
 		WhenAdded:   "2023-01-24",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			unencryptedDataBuffCorruption: func(b []byte) []byte { return b[:1] },
 		}),
 		BlobName:        blobName(gp{}),
@@ -1154,7 +1154,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		GoErrorContains: "data truncated while reading key validation block",
 	})
 
-	writeLinkData(TestCase{
+	writeBlobData(TestCase{
 		Details: `
 			The link data can be properly encrypted and signed passing
 			public verification. However the internal dataset may be
@@ -1166,7 +1166,7 @@ func generateJSONTestVectorsForDynamicLinks() {
 		Description: "Truncated link data - incomplete key validation block",
 		Name:        "dynamic/attacks/private/023_truncated_link_data_incomplete_key_validation_block",
 		WhenAdded:   "2023-01-24",
-		UpdateDataset: genLink(gp{
+		UpdateDataset: genBlob(gp{
 			unencryptedDataBuffCorruption: func(b []byte) []byte { return b[:4] },
 		}),
 		BlobName:        blobName(gp{}),

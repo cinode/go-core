@@ -74,6 +74,23 @@ linters:
             - sync$
             - testing$
             - testing/iotest$
+        shared:
+          list-mode: lax
+          files:
+            - "**/shared/**"
+          deny:
+            - pkg: github.com/cinode/go-core/public$
+              desc: shared packages must not import public, private, or publisher
+            - pkg: github.com/cinode/go-core/public/
+              desc: shared packages must not import public, private, or publisher
+            - pkg: github.com/cinode/go-core/private$
+              desc: shared packages must not import public, private, or publisher
+            - pkg: github.com/cinode/go-core/private/
+              desc: shared packages must not import public, private, or publisher
+            - pkg: github.com/cinode/go-core/publisher$
+              desc: shared packages must not import public, private, or publisher
+            - pkg: github.com/cinode/go-core/publisher/
+              desc: shared packages must not import public, private, or publisher
     forbidigo:
       analyze-types: true
       forbid:

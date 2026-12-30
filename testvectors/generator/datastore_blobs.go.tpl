@@ -17,9 +17,9 @@ limitations under the License.
 package testvectors
 
 import (
-	"github.com/cinode/go-core/base58"
-	"github.com/cinode/go-core/blob"
 	"github.com/cinode/go-core/internal/cutl"
+	"github.com/cinode/go-core/shared/base58"
+	"github.com/cinode/go-core/public/blob"
 )
 
 // DatastoreBlob is a valid blob dataset that can be stored in a datastore
@@ -30,7 +30,7 @@ type DatastoreBlob struct {
 	Data []byte
 	// Expected is the content of the blob visible after reading the dataset
 	// through the public layer (for static blobs - the data itself,
-	// for dynamic links - the encrypted link data).
+	// for dynamic blobs - the encrypted blob data).
 	Expected []byte
 }
 
@@ -46,7 +46,7 @@ func nameFromString(s string) *blob.Name {
 	return ret
 }
 
-// DatastoreBlobs contains a set of valid static and dynamic link blobs.
+// DatastoreBlobs contains a set of valid static and dynamic blobs.
 //
 // Generated with the testvectors/generator tool (separate module), do not edit
 //
@@ -61,13 +61,13 @@ var DatastoreBlobs = []DatastoreBlob{
 {{- end }}
 }
 
-// DynamicLinkPropagation contains consecutive versions of the same dynamic link,
+// DynamicPropagation contains consecutive versions of the same dynamic blob,
 // each next one must win over all previous ones when applying the forward
 // progress rule.
 //
 //nolint:lll // test data vectors
-var DynamicLinkPropagation = []DatastoreBlob{
-{{- range .DynamicLinkPropagationData }}
+var DynamicPropagation = []DatastoreBlob{
+{{- range .DynamicPropagationData }}
 	{
 		nameFromString("{{ .Name }}"),
 		b58("{{ .Data }}"),
