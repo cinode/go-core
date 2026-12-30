@@ -24,7 +24,7 @@ import (
 	"testing"
 
 	"github.com/cinode/go-core/public/blobtypes"
-	"github.com/cinode/go-core/public/blobtypes/dynamiclinkpublic"
+	"github.com/cinode/go-core/public/blobtypes/dynamicblobpublic"
 	"github.com/cinode/go-core/testvectors"
 )
 
@@ -103,15 +103,15 @@ func TestGeneratedVectorsMatchEmbedded(t *testing.T) {
 // TestDatastoreBlobsAcceptedByCore cross-checks the independent implementation
 // of the generator with the go-core public layer validation.
 func TestDatastoreBlobsAcceptedByCore(t *testing.T) {
-	for _, b := range append(append([]testvectors.DatastoreBlob{}, testvectors.DatastoreBlobs...), testvectors.DynamicLinkPropagation...) {
-		if b.Name.Type() != blobtypes.DynamicLink {
+	for _, b := range append(append([]testvectors.DatastoreBlob{}, testvectors.DatastoreBlobs...), testvectors.DynamicBlobPropagation...) {
+		if b.Name.Type() != blobtypes.DynamicBlob {
 			continue
 		}
-		dl, err := dynamiclinkpublic.FromPublicData(b.Name, bytes.NewReader(b.Data))
+		db, err := dynamicblobpublic.FromPublicData(b.Name, bytes.NewReader(b.Data))
 		if err != nil {
 			t.Fatalf("blob %s rejected by core: %v", b.Name, err)
 		}
-		if !bytes.Equal(dl.BlobName().Bytes(), b.Name.Bytes()) {
+		if !bytes.Equal(db.BlobName().Bytes(), b.Name.Bytes()) {
 			t.Fatalf("blob name mismatch for %s", b.Name)
 		}
 	}

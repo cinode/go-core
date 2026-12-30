@@ -14,9 +14,9 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Package dynamiclinkpublic implements the public-layer part of dynamic links.
+// Package dynamicblobpublic implements the public-layer part of dynamic blobs.
 //
-// A dynamic link is an updatable blob. Its name is derived from the
+// A dynamic blob is an updatable blob. Its name is derived from the
 // publisher's ed25519 public key and a nonce:
 //
 //	name = scrambledTypeByte || sha256(0x00 || publicKey || nonce)
@@ -29,11 +29,11 @@ limitations under the License.
 //	signature           (64 bytes, ed25519)
 //	content version     (uint64, big endian)
 //	iv                  (1 byte length + bytes)
-//	encrypted link data (until EOF)
+//	encrypted blob data (until EOF)
 //
 // The signature covers:
 //
-//	sha256(0x00 || len(name) || name || contentVersion || len(iv) || iv || encryptedLinkData)
+//	sha256(0x00 || len(name) || name || contentVersion || len(iv) || iv || encryptedBlobData)
 //
 // Public nodes can fully validate the dataset without knowing the
 // encryption key. When two valid datasets exist for the same blob name,
@@ -41,6 +41,6 @@ limitations under the License.
 // higher content version wins, ties are resolved by comparing
 // sha256(signature).
 //
-// Encryption of the link data, the key validation block and IV derivation
+// Encryption of the blob data, the key validation block and IV derivation
 // belong to the private layer and are not part of this package.
-package dynamiclinkpublic
+package dynamicblobpublic

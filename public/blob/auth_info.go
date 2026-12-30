@@ -23,7 +23,7 @@ import (
 
 // AuthInfo is an opaque data that is necessary to perform update of an existing blob.
 //
-// Currently used only for dynamic links, auth info contains all the necessary information
+// Currently used only for dynamic blobs, auth info contains all the necessary information
 // to update the content of the blob. The representation is specific to the blob type
 type AuthInfo struct{ data []byte }
 

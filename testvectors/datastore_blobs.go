@@ -30,7 +30,7 @@ type DatastoreBlob struct {
 	Data []byte
 	// Expected is the content of the blob visible after reading the dataset
 	// through the public layer (for static blobs - the data itself,
-	// for dynamic links - the encrypted link data).
+	// for dynamic blobs - the encrypted blob data).
 	Expected []byte
 }
 
@@ -46,7 +46,7 @@ func nameFromString(s string) *blob.Name {
 	return ret
 }
 
-// DatastoreBlobs contains a set of valid static and dynamic link blobs.
+// DatastoreBlobs contains a set of valid static and dynamic blobs.
 //
 // Generated with the testvectors/generator tool (separate module), do not edit
 //
@@ -84,12 +84,12 @@ var DatastoreBlobs = []DatastoreBlob{
 	},
 }
 
-// DynamicLinkPropagation contains consecutive versions of the same dynamic link,
+// DynamicBlobPropagation contains consecutive versions of the same dynamic blob,
 // each next one must win over all previous ones when applying the forward
 // progress rule.
 //
 //nolint:lll // test data vectors
-var DynamicLinkPropagation = []DatastoreBlob{
+var DynamicBlobPropagation = []DatastoreBlob{
 	{
 		nameFromString("GUnL66Lyv2Qs4baxPhy59kF4dsB9HWakvTjMBjNGFLT6g"),
 		b58("17Jk3QJMCABypJWuAivYwMi43gN1KxPVy3qg1e4HYQFe8BCQPVm6GX8cQX3eKBQ2zdmzs9wRqESbGzCELdM9Kn7RoNmJiA7LY7hg66iPrWGfikzhJtRfFqS7eXs4ohLqbcaNXQt3i36JSxkeriTJBCEuzi86uAUqL9oJm5uqQJ7QBehXPDX7pjFZGi3QKA1JfPwsJUsZEwwfJPX2jhsZHDCgnpdRJoVaGQ6zj3u9PVoTCNqiy5m534o6Dejer4yJQWxvxeNJcRgyoCGRek1ByQGyChziW"),

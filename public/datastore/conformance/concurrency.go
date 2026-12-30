@@ -47,7 +47,7 @@ var concurrencyTests = []struct {
 	{testConcurrentUpdateInProgress, "ConcurrentUpdateInProgress"},
 	{testConcurrentUpdateFailureReleasesLock, "ConcurrentUpdateFailureReleasesLock"},
 	{testConcurrentOverwriteKeepsOldContentVisible, "ConcurrentOverwriteKeepsOldContentVisible"},
-	{testConcurrentOlderLinkUpdateIsIgnored, "ConcurrentOlderLinkUpdateIsIgnored"},
+	{testConcurrentOlderBlobUpdateIsIgnored, "ConcurrentOlderBlobUpdateIsIgnored"},
 	{testConcurrentDeleteDuringUpdate, "ConcurrentDeleteDuringUpdate"},
 	{testConcurrentUpdatesAtLeastOneSucceeds, "ConcurrentUpdatesAtLeastOneSucceeds"},
 	{testConcurrentCorruptedUpdateDoesNotReplace, "ConcurrentCorruptedUpdateDoesNotReplace"},
@@ -190,20 +190,20 @@ func testConcurrentUpdateFailureReleasesLock(t *testing.T, newDS DatastoreFactor
 }
 
 func testConcurrentOverwriteKeepsOldContentVisible(t *testing.T, newDS DatastoreFactory) {
-	links := testvectors.DynamicLinkPropagation
+	blobs := testvectors.DynamicBlobPropagation
 	ds := newDS(t)
-	require.NoError(t, ds.Update(t.Context(), links[0].Name, bytes.NewReader(links[0].Data)))
+	require.NoError(t, ds.Update(t.Context(), blobs[0].Name, bytes.NewReader(blobs[0].Data)))
 
 	// Reader opened before the update
-	r, err := ds.Open(t.Context(), links[0].Name)
+	r, err := ds.Open(t.Context(), blobs[0].Name)
 	require.NoError(t, err)
 
-	u := startPausedUpdate(t, ds, links[2])
+	u := startPausedUpdate(t, ds, blobs[2])
 
 	// While the newer version is being written, the old one is visible
-	data, err := readBlob(t.Context(), ds, links[0].Name)
+	data, err := readBlob(t.Context(), ds, blobs[0].Name)
 	require.NoError(t, err)
-	require.Equal(t, links[0].Data, data)
+	require.Equal(t, blobs[0].Data, data)
 
 	require.NoError(t, u.finish(nil))
 
@@ -211,25 +211,25 @@ func testConcurrentOverwriteKeepsOldContentVisible(t *testing.T, newDS Datastore
 	data, err = io.ReadAll(r)
 	require.NoError(t, err)
 	require.NoError(t, r.Close())
-	require.Equal(t, links[0].Data, data)
+	require.Equal(t, blobs[0].Data, data)
 
 	// New readers see the new version
-	data, err = readBlob(t.Context(), ds, links[2].Name)
+	data, err = readBlob(t.Context(), ds, blobs[2].Name)
 	require.NoError(t, err)
-	require.Equal(t, links[2].Data, data)
+	require.Equal(t, blobs[2].Data, data)
 }
 
-func testConcurrentOlderLinkUpdateIsIgnored(t *testing.T, newDS DatastoreFactory) {
-	links := testvectors.DynamicLinkPropagation
+func testConcurrentOlderBlobUpdateIsIgnored(t *testing.T, newDS DatastoreFactory) {
+	blobs := testvectors.DynamicBlobPropagation
 	ds := newDS(t)
-	require.NoError(t, ds.Update(t.Context(), links[2].Name, bytes.NewReader(links[2].Data)))
+	require.NoError(t, ds.Update(t.Context(), blobs[2].Name, bytes.NewReader(blobs[2].Data)))
 
-	u := startPausedUpdate(t, ds, links[0])
+	u := startPausedUpdate(t, ds, blobs[0])
 	require.NoError(t, u.finish(nil))
 
-	data, err := readBlob(t.Context(), ds, links[2].Name)
+	data, err := readBlob(t.Context(), ds, blobs[2].Name)
 	require.NoError(t, err)
-	require.Equal(t, links[2].Data, data)
+	require.Equal(t, blobs[2].Data, data)
 }
 
 func testConcurrentDeleteDuringUpdate(t *testing.T, newDS DatastoreFactory) {
@@ -324,20 +324,20 @@ func testConcurrentUpdatesAtLeastOneSucceeds(t *testing.T, newDS DatastoreFactor
 }
 
 func testConcurrentCorruptedUpdateDoesNotReplace(t *testing.T, newDS DatastoreFactory) {
-	links := testvectors.DynamicLinkPropagation
+	blobs := testvectors.DynamicBlobPropagation
 	ds := newDS(t)
-	require.NoError(t, ds.Update(t.Context(), links[0].Name, bytes.NewReader(links[0].Data)))
+	require.NoError(t, ds.Update(t.Context(), blobs[0].Name, bytes.NewReader(blobs[0].Data)))
 
 	corrupted := testvectors.DatastoreBlob{
-		Name: links[2].Name,
-		Data: bytes.Clone(links[2].Data),
+		Name: blobs[2].Name,
+		Data: bytes.Clone(blobs[2].Data),
 	}
 	corrupted.Data[len(corrupted.Data)-1] ^= 0x01
 
 	u := startPausedUpdate(t, ds, corrupted)
 	require.ErrorIs(t, u.finish(nil), blobtypes.ErrValidationFailed)
 
-	data, err := readBlob(t.Context(), ds, links[0].Name)
+	data, err := readBlob(t.Context(), ds, blobs[0].Name)
 	require.NoError(t, err)
-	require.Equal(t, links[0].Data, data)
+	require.Equal(t, blobs[0].Data, data)
 }

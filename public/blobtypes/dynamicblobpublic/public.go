@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-package dynamiclinkpublic
+package dynamicblobpublic
 
 import (
 	"bytes"
@@ -33,19 +33,19 @@ const (
 	// ReservedByteValue is the only accepted value of reserved bytes in the format
 	ReservedByteValue byte = 0
 
-	// Domain separation prefixes for data signed with the link's private key.
-	// All signatures created with the dynamic link key MUST start with a
+	// Domain separation prefixes for data signed with the blob's private key.
+	// All signatures created with the dynamic blob key MUST start with a
 	// distinct prefix so that a signature created for one purpose can never be
 	// reused for another one.
 
-	// SignaturePrefixLinkData prefixes data signed to authenticate link data (public layer)
-	SignaturePrefixLinkData byte = 0x00
+	// SignaturePrefixBlobData prefixes data signed to authenticate blob data (public layer)
+	SignaturePrefixBlobData byte = 0x00
 	// SignaturePrefixEncryptionKeyGeneration prefixes data signed to derive
 	// the encryption key (private layer, kept here to keep all prefixes in one place)
 	SignaturePrefixEncryptionKeyGeneration byte = 0x01
 )
 
-// Public represents public link static data
+// Public represents public blob static data
 //
 // That identity corresponds to a single blob name
 type Public struct {
@@ -53,10 +53,10 @@ type Public struct {
 	nonce     uint64
 }
 
-// NewPublic creates link's public identity from a public key and a nonce
+// NewPublic creates blob's public identity from a public key and a nonce
 func NewPublic(publicKey ed25519.PublicKey, nonce uint64) (Public, error) {
 	if len(publicKey) != ed25519.PublicKeySize {
-		return Public{}, ErrInvalidDynamicLinkPublicKey
+		return Public{}, ErrInvalidDynamicBlobPublicKey
 	}
 	return Public{
 		publicKey: bytes.Clone(publicKey),
@@ -64,10 +64,10 @@ func NewPublic(publicKey ed25519.PublicKey, nonce uint64) (Public, error) {
 	}, nil
 }
 
-// PublicKey returns a copy of link's ed25519 public key
+// PublicKey returns a copy of blob's ed25519 public key
 func (d *Public) PublicKey() ed25519.PublicKey { return bytes.Clone(d.publicKey) }
 
-// Nonce returns link's nonce
+// Nonce returns blob's nonce
 func (d *Public) Nonce() uint64 { return d.nonce }
 
 // BlobName returns the name of the blob for this public identity
@@ -78,7 +78,7 @@ func (d *Public) BlobName() *blob.Name {
 	storeBuff(hasher, d.publicKey)
 	storeUint64(hasher, d.nonce)
 
-	bn, _ := blob.NameFromHashAndType(hasher.Sum(nil), blobtypes.DynamicLink)
+	bn, _ := blob.NameFromHashAndType(hasher.Sum(nil), blobtypes.DynamicBlob)
 	return bn
 }
 
@@ -94,30 +94,30 @@ type PublicReader struct {
 	contentVersion uint64
 }
 
-// ContentVersion returns the version of the link content
+// ContentVersion returns the version of the blob content
 func (d *PublicReader) ContentVersion() uint64 { return d.contentVersion }
 
-// IV returns a copy of the initialization vector used to encrypt link data
+// IV returns a copy of the initialization vector used to encrypt blob data
 func (d *PublicReader) IV() []byte { return bytes.Clone(d.iv) }
 
-// Signature returns a copy of the link data signature
+// Signature returns a copy of the blob data signature
 func (d *PublicReader) Signature() []byte { return bytes.Clone(d.signature) }
 
-// FromPublicData creates an encrypted dynamic link data (public part) from given io.Reader
+// FromPublicData creates an encrypted dynamic blob data (public part) from given io.Reader
 //
-// Invalid links are rejected - i.e. if there's any error while reading the data
-// or when the validation of the link fails for whatever reason.
+// Invalid blobs are rejected - i.e. if there's any error while reading the data
+// or when the validation of the blob fails for whatever reason.
 //
 // Note: the signature can only be validated once the whole dataset is read,
 // for that reason signature errors are reported while reading from the
-// reader returned by GetEncryptedLinkReader or GetPublicDataReader.
+// reader returned by GetEncryptedBlobDataReader or GetPublicDataReader.
 func FromPublicData(name *blob.Name, r io.Reader) (*PublicReader, error) {
-	dl := PublicReader{
+	db := PublicReader{
 		publicKey: make([]byte, ed25519.PublicKeySize),
 		signature: make([]byte, ed25519.SignatureSize),
 	}
 
-	// 1. Static data independent from the linked blob
+	// 1. Static data independent from the blob content
 
 	reserved, err := readByte(r, "reserved byte")
 	if err != nil {
@@ -126,42 +126,42 @@ func FromPublicData(name *blob.Name, r io.Reader) (*PublicReader, error) {
 	if reserved != ReservedByteValue {
 		return nil, fmt.Errorf(
 			"%w: %d, expected 0",
-			ErrInvalidDynamicLinkDataReservedByte, reserved,
+			ErrInvalidDynamicBlobDataReservedByte, reserved,
 		)
 	}
 
-	err = readBuff(r, dl.publicKey, "public key")
+	err = readBuff(r, db.publicKey, "public key")
 	if err != nil {
 		return nil, err
 	}
 
-	dl.nonce, err = readUint64(r, "nonce")
+	db.nonce, err = readUint64(r, "nonce")
 	if err != nil {
 		return nil, err
 	}
 
-	if !dl.BlobName().Equal(name) {
-		return nil, ErrInvalidDynamicLinkDataBlobName
+	if !db.BlobName().Equal(name) {
+		return nil, ErrInvalidDynamicBlobDataBlobName
 	}
 
-	// 2. Structures related to dynamic link data
+	// 2. Structures related to dynamic blob data
 
-	err = readBuff(r, dl.signature, "signature")
+	err = readBuff(r, db.signature, "signature")
 	if err != nil {
 		return nil, err
 	}
 
 	// after signature, all bytes from the data stream are used in
 	// signature validation
-	encryptedLinkDataHasher := dl.toSignDataHasherPrefilled()
-	r = io.TeeReader(r, encryptedLinkDataHasher)
+	encryptedBlobDataHasher := db.toSignDataHasherPrefilled()
+	r = io.TeeReader(r, encryptedBlobDataHasher)
 
-	dl.contentVersion, err = readUint64(r, "content version")
+	db.contentVersion, err = readUint64(r, "content version")
 	if err != nil {
 		return nil, err
 	}
 
-	dl.iv, err = readDynamicSizeBuff(r, "iv")
+	db.iv, err = readDynamicSizeBuff(r, "iv")
 	if err != nil {
 		return nil, err
 	}
@@ -171,49 +171,49 @@ func FromPublicData(name *blob.Name, r io.Reader) (*PublicReader, error) {
 	// introduced where those validations cal only be performed
 	// after the whole data is read
 
-	elink, err := func() ([]byte, error) {
-		elink, err := io.ReadAll(r)
+	eblob, err := func() ([]byte, error) {
+		eblob, err := io.ReadAll(r)
 		if err != nil {
 			return nil, err
 		}
 
 		if !ed25519.Verify(
-			dl.publicKey,
-			encryptedLinkDataHasher.Sum(nil),
-			dl.signature,
+			db.publicKey,
+			encryptedBlobDataHasher.Sum(nil),
+			db.signature,
 		) {
-			return nil, ErrInvalidDynamicLinkDataSignature
+			return nil, ErrInvalidDynamicBlobDataSignature
 		}
 
-		return elink, nil
+		return eblob, nil
 	}()
 
 	if err != nil {
-		dl.r = errreader.New(err)
+		db.r = errreader.New(err)
 	} else {
-		dl.r = bytes.NewReader(elink)
+		db.r = bytes.NewReader(eblob)
 	}
 
-	return &dl, nil
+	return &db, nil
 }
 
-// NewSigned creates new link dataset from already encrypted link data,
+// NewSigned creates new blob dataset from already encrypted blob data,
 // signing it with the private key.
 //
 // This is the only way to produce a valid public dataset, the encryption
-// of link data itself is done outside of the public layer.
+// of blob data itself is done outside of the public layer.
 func NewSigned(
 	privKey ed25519.PrivateKey,
 	nonce uint64,
 	contentVersion uint64,
 	iv []byte,
-	encryptedLinkData []byte,
+	encryptedBlobData []byte,
 ) (*PublicReader, error) {
 	if len(privKey) != ed25519.PrivateKeySize {
-		return nil, ErrInvalidDynamicLinkPrivateKey
+		return nil, ErrInvalidDynamicBlobPrivateKey
 	}
 	if len(iv) > MaxDynamicSizeBuffLen {
-		return nil, fmt.Errorf("%w: iv", ErrInvalidDynamicLinkDataBlockSize)
+		return nil, fmt.Errorf("%w: iv", ErrInvalidDynamicBlobDataBlockSize)
 	}
 
 	pr := PublicReader{
@@ -230,19 +230,19 @@ func NewSigned(
 	signatureHasher := pr.toSignDataHasherPrefilled()
 	storeUint64(signatureHasher, pr.contentVersion)
 	storeDynamicSizeBuff(signatureHasher, pr.iv)
-	storeBuff(signatureHasher, encryptedLinkData)
+	storeBuff(signatureHasher, encryptedBlobData)
 
 	pr.signature = ed25519.Sign(privKey, signatureHasher.Sum(nil))
-	pr.r = bytes.NewReader(bytes.Clone(encryptedLinkData))
+	pr.r = bytes.NewReader(bytes.Clone(encryptedBlobData))
 
 	return &pr, nil
 }
 
-// GetEncryptedLinkReader returns the reader for the encrypted link data.
+// GetEncryptedBlobDataReader returns the reader for the encrypted blob data.
 //
 // The reader can only be taken once. If the signature of the data is invalid,
 // the reader will return an error.
-func (d *PublicReader) GetEncryptedLinkReader() io.Reader {
+func (d *PublicReader) GetEncryptedBlobDataReader() io.Reader {
 	// Sanity check - the reader can only be taken once
 	defer func() { d.r = nil }()
 	if d.r == nil {
@@ -254,37 +254,37 @@ func (d *PublicReader) GetEncryptedLinkReader() io.Reader {
 // GetPublicDataReader returns the reader for the whole public dataset
 // (the same that FromPublicData consumes).
 //
-// It consumes the encrypted link reader thus can only be called once.
+// It consumes the encrypted blob data reader thus can only be called once.
 func (d *PublicReader) GetPublicDataReader() io.Reader {
-	// Preamble - static link data
+	// Preamble - static blob data
 	w := bytes.NewBuffer(nil)
 
 	storeByte(w, ReservedByteValue)
 	storeBuff(w, d.publicKey)
 	storeUint64(w, d.nonce)
 
-	// Preamble - dynamic link data
+	// Preamble - dynamic blob data
 	storeBuff(w, d.signature)
 	storeUint64(w, d.contentVersion)
 	storeDynamicSizeBuff(w, d.iv)
 
 	return io.MultiReader(
-		bytes.NewReader(w.Bytes()), // Preamble
-		d.GetEncryptedLinkReader(), // Main link data
+		bytes.NewReader(w.Bytes()),     // Preamble
+		d.GetEncryptedBlobDataReader(), // Main blob data
 	)
 }
 
 func (d *PublicReader) toSignDataHasherPrefilled() hash.Hash {
 	h := sha256.New()
 
-	storeByte(h, SignaturePrefixLinkData)
+	storeByte(h, SignaturePrefixBlobData)
 	storeDynamicSizeBuff(h, d.BlobName().Bytes())
 
 	return h
 }
 
 // GreaterThan implements the forward progress rule: it returns true if this
-// link dataset should replace d2.
+// blob dataset should replace d2.
 //
 // The order is total and deterministic for datasets of the same blob name:
 // a higher content version wins, equal versions are ordered by sha256 of

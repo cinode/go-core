@@ -73,7 +73,7 @@ func TestNameFromReaderError(t *testing.T) {
 }
 
 func TestValidateWrongType(t *testing.T) {
-	n, err := blob.NameFromHashAndType(make([]byte, HashSize), blobtypes.DynamicLink)
+	n, err := blob.NameFromHashAndType(make([]byte, HashSize), blobtypes.DynamicBlob)
 	require.NoError(t, err)
 	require.ErrorIs(t, Validate(n, nil), blobtypes.ErrUnknownBlobType)
 }

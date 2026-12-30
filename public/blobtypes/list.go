@@ -25,12 +25,12 @@ import (
 var (
 	Invalid     = blob.NewType(0x00)
 	Static      = blob.NewType(0x01)
-	DynamicLink = blob.NewType(0x02)
+	DynamicBlob = blob.NewType(0x02)
 )
 
 var All = map[string]blob.Type{
 	"Static":      Static,
-	"DynamicLink": DynamicLink,
+	"DynamicBlob": DynamicBlob,
 }
 
 func ToName(t blob.Type) string {

@@ -15,7 +15,7 @@ limitations under the License.
 */
 
 // Package testvectors contains language-independent conformance test vectors
-// for the cinode public layer (and the private-layer part of dynamic links).
+// for the cinode public layer (and the private-layer part of dynamic blobs).
 //
 // The vectors are stored as JSON files under data/ and embedded into the
 // package. Implementations in other languages can consume the JSON files
@@ -25,5 +25,5 @@ limitations under the License.
 // DecryptedDataset).
 //
 // Additionally the package exposes a small set of blobs used by datastore
-// conformance tests (DatastoreBlobs, DynamicLinkPropagation).
+// conformance tests (DatastoreBlobs, DynamicBlobPropagation).
 package testvectors

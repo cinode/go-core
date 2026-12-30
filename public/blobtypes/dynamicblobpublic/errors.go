@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-package dynamiclinkpublic
+package dynamicblobpublic
 
 import (
 	"fmt"
@@ -23,36 +23,36 @@ import (
 )
 
 var (
-	ErrInvalidDynamicLinkData = fmt.Errorf(
-		"%w for dynamic link",
+	ErrInvalidDynamicBlobData = fmt.Errorf(
+		"%w for dynamic blob",
 		blobtypes.ErrValidationFailed,
 	)
-	ErrInvalidDynamicLinkDataReservedByte = fmt.Errorf(
+	ErrInvalidDynamicBlobDataReservedByte = fmt.Errorf(
 		"%w: invalid value of the reserved byte",
-		ErrInvalidDynamicLinkData,
+		ErrInvalidDynamicBlobData,
 	)
-	ErrInvalidDynamicLinkDataBlobName = fmt.Errorf(
+	ErrInvalidDynamicBlobDataBlobName = fmt.Errorf(
 		"%w: blob name mismatch",
-		ErrInvalidDynamicLinkData,
+		ErrInvalidDynamicBlobData,
 	)
-	ErrInvalidDynamicLinkDataSignature = fmt.Errorf(
+	ErrInvalidDynamicBlobDataSignature = fmt.Errorf(
 		"%w: signature mismatch",
-		ErrInvalidDynamicLinkData,
+		ErrInvalidDynamicBlobData,
 	)
-	ErrInvalidDynamicLinkDataTruncated = fmt.Errorf(
+	ErrInvalidDynamicBlobDataTruncated = fmt.Errorf(
 		"%w: data truncated",
-		ErrInvalidDynamicLinkData,
+		ErrInvalidDynamicBlobData,
 	)
-	ErrInvalidDynamicLinkDataBlockSize = fmt.Errorf(
+	ErrInvalidDynamicBlobDataBlockSize = fmt.Errorf(
 		"%w: block size too large",
-		ErrInvalidDynamicLinkData,
+		ErrInvalidDynamicBlobData,
 	)
-	ErrInvalidDynamicLinkPublicKey = fmt.Errorf(
+	ErrInvalidDynamicBlobPublicKey = fmt.Errorf(
 		"%w: invalid public key",
-		ErrInvalidDynamicLinkData,
+		ErrInvalidDynamicBlobData,
 	)
-	ErrInvalidDynamicLinkPrivateKey = fmt.Errorf(
+	ErrInvalidDynamicBlobPrivateKey = fmt.Errorf(
 		"%w: invalid private key",
-		ErrInvalidDynamicLinkData,
+		ErrInvalidDynamicBlobData,
 	)
 )

@@ -99,8 +99,8 @@ func (ds *DS) Open(ctx context.Context, name *blob.Name) (io.ReadCloser, error) 
 	switch name.Type() {
 	case blobtypes.Static:
 		return ds.openStatic(ctx, name)
-	case blobtypes.DynamicLink:
-		dl, closer, err := ds.OpenDynamicLink(ctx, name)
+	case blobtypes.DynamicBlob:
+		db, closer, err := ds.OpenDynamicBlob(ctx, name)
 		if err != nil {
 			return nil, err
 		}
@@ -108,7 +108,7 @@ func (ds *DS) Open(ctx context.Context, name *blob.Name) (io.ReadCloser, error) 
 			io.Reader
 			io.Closer
 		}{
-			Reader: dl.GetPublicDataReader(),
+			Reader: db.GetPublicDataReader(),
 			Closer: closer,
 		}, nil
 	default:
@@ -125,8 +125,8 @@ func (ds *DS) Update(ctx context.Context, name *blob.Name, updateStream io.Reade
 	switch name.Type() {
 	case blobtypes.Static:
 		return ds.updateStatic(ctx, name, updateStream)
-	case blobtypes.DynamicLink:
-		return ds.updateDynamicLink(ctx, name, updateStream)
+	case blobtypes.DynamicBlob:
+		return ds.updateDynamicBlob(ctx, name, updateStream)
 	default:
 		return blobtypes.ErrUnknownBlobType
 	}

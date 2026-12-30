@@ -168,9 +168,9 @@ func TestDatastoreReadFailure(t *testing.T) {
 		require.Nil(t, r)
 	}
 
-	// Dynamic link update must compare with the current version
-	dl := testvectors.DynamicLinkPropagation[0]
-	err := ds.Update(t.Context(), dl.Name, bytes.NewReader(dl.Data))
+	// Dynamic blob update must compare with the current version
+	db := testvectors.DynamicBlobPropagation[0]
+	err := ds.Update(t.Context(), db.Name, bytes.NewReader(db.Data))
 	require.ErrorIs(t, err, errRet)
 }
 
@@ -197,8 +197,8 @@ func TestDatastoreDetectCorruptedStorage(t *testing.T) {
 		require.NoError(t, err)
 	})
 
-	t.Run("dynamic link", func(t *testing.T) {
-		dl := testvectors.DynamicLinkPropagation[0]
+	t.Run("dynamic blob", func(t *testing.T) {
+		db := testvectors.DynamicBlobPropagation[0]
 		var rc *closeTracker
 		ds := New(&mockStore{
 			fOpenReadStream: func(ctx context.Context, name *blob.Name) (io.ReadCloser, error) {
@@ -214,13 +214,13 @@ func TestDatastoreDetectCorruptedStorage(t *testing.T) {
 			},
 		})
 
-		r, err := ds.Open(t.Context(), dl.Name)
+		r, err := ds.Open(t.Context(), db.Name)
 		require.ErrorIs(t, err, blobtypes.ErrValidationFailed)
 		require.Nil(t, r)
 		require.True(t, rc.closed)
 
 		// Corrupted current version must not be silently overwritten
-		err = ds.Update(t.Context(), dl.Name, bytes.NewReader(dl.Data))
+		err = ds.Update(t.Context(), db.Name, bytes.NewReader(db.Data))
 		require.ErrorIs(t, err, blobtypes.ErrValidationFailed)
 	})
 }
@@ -267,22 +267,22 @@ func TestNewNilBackendPanics(t *testing.T) {
 	})
 }
 
-func TestOpenDynamicLink(t *testing.T) {
+func TestOpenDynamicBlob(t *testing.T) {
 	ds := InMemory()
-	dl := testvectors.DynamicLinkPropagation[0]
+	db := testvectors.DynamicBlobPropagation[0]
 
-	_, _, err := ds.OpenDynamicLink(t.Context(), emptyBlobNameStatic)
+	_, _, err := ds.OpenDynamicBlob(t.Context(), emptyBlobNameStatic)
 	require.ErrorIs(t, err, blobtypes.ErrUnknownBlobType)
 
-	_, _, err = ds.OpenDynamicLink(t.Context(), dl.Name)
+	_, _, err = ds.OpenDynamicBlob(t.Context(), db.Name)
 	require.ErrorIs(t, err, ErrNotFound)
 
-	require.NoError(t, ds.Update(t.Context(), dl.Name, bytes.NewReader(dl.Data)))
+	require.NoError(t, ds.Update(t.Context(), db.Name, bytes.NewReader(db.Data)))
 
-	pr, closer, err := ds.OpenDynamicLink(t.Context(), dl.Name)
+	pr, closer, err := ds.OpenDynamicBlob(t.Context(), db.Name)
 	require.NoError(t, err)
 	data, err := io.ReadAll(pr.GetPublicDataReader())
 	require.NoError(t, err)
 	require.NoError(t, closer.Close())
-	require.Equal(t, dl.Data, data)
+	require.Equal(t, db.Data, data)
 }
