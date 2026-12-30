@@ -37,6 +37,18 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go test -race -count=1 ./...
+      - name: Full test coverage
+        # go-core is a pure implementation, every statement must be covered.
+        # Coverage is measured across packages: the conformance suites are
+        # what tests the datastore package.
+        run: |
+          go test -count=1 -coverpkg=./... -coverprofile=coverage.out ./...
+          total="$(go tool cover -func=coverage.out | tail -1 | awk '{print $NF}')"
+          echo "Total coverage: $total"
+          if [ "$total" != "100.0%" ]; then
+            go tool cover -func=coverage.out | grep -v '100.0%$'
+            exit 1
+          fi
 
   no-dependencies:
     name: go-core has no dependencies
