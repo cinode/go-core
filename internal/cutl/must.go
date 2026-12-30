@@ -18,7 +18,7 @@ package cutl
 
 func PanicIf[T any](condition bool, value T) {
 	if condition {
-		panic(value)
+		panic(value) //nolint:forbidigo // Must-style helper, used only for generated data and tooling
 	}
 }
 

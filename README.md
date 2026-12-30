@@ -38,4 +38,9 @@ external dependency (`golang.org/x/crypto`).
 go test ./...                                             # the core
 go list -m all                                            # must print only github.com/cinode/go-core
 (cd testvectors/generator && go test ./... && go run .)   # regenerate / check test vectors
+./scripts/test-with-real-testify.sh                       # run the tests against testify
 ```
+
+The dependency policy (standard library allow-list, no OS access even in
+tests, no third-party imports) is enforced by `depcheck_test.go`,
+golangci-lint (`depguard`, `forbidigo`) and CI.

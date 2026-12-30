@@ -28,7 +28,7 @@ const MaxDynamicSizeBuffLen = 0x7F
 
 func panicIf(b bool, msg any) {
 	if b {
-		panic(fmt.Sprint(msg))
+		panic(fmt.Sprint(msg)) //nolint:forbidigo // invariants only: buffer/hasher writes, sizes pre-validated
 	}
 }
 

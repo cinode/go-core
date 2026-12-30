@@ -53,7 +53,7 @@ var (
 func mustName(h []byte, t blob.Type) *blob.Name {
 	n, err := blob.NameFromHashAndType(h, t)
 	if err != nil {
-		panic(err)
+		panic(err) //nolint:forbidigo // test helper, hash size is always valid
 	}
 	return n
 }

@@ -56,7 +56,7 @@ func NameFromData(data []byte) *blob.Name {
 	n, err := blob.NameFromHashAndType(h[:], blobtypes.Static)
 	if err != nil {
 		// Can not happen - hash size is always valid
-		panic(err)
+		panic(err) //nolint:forbidigo // unreachable: sha256 hash size is always valid
 	}
 	return n
 }
